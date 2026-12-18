@@ -1,0 +1,161 @@
+""""Today": what is waiting for the user, what an agent can do, what is blocked. No AI call.
+
+`today()` feeds the interface (GET /api/state) and `pm now`. Nothing in it depends on the time of day: the state is versioned.
+"""
+import json
+import re
+
+import pm
+import pm_agents as ag
+import pm_brief
+import pm_explore
+import pm_tracking
+from pm_i18n import t
+
+MAX_CHANGES = 25       # uncommitted files beyond which we warn
+
+
+def today(projects=None, runs=None, live=None):
+    projects = projects if projects is not None else pm.projects_data()
+    runs = runs if runs is not None else ag.all_runs()
+    live = live if live is not None else pm.sessions()
+    repos = pm.jload(pm.STATE / "repos.json", {})
+    active = sorted((p for p in projects if p["status"] == "active"), key=lambda p: -p["score"])
+    rank = {p["id"]: n for n, p in enumerate(active)}
+    names = {p["id"]: p["name"] for p in projects}
+    busy = {r["project"] for r in runs if r["status"] in ("running", "queued")}
+    for_you, ready, waiting, running, check = [], [], {}, [], []
+
+    for r in runs:
+        who = {"project": r["project"], "name": names.get(r["project"], r["name"])}
+        title = r["mission"] or " ; ".join(pm_tracking.parse(e)["title"] for e in r["steps"])
+        if r["status"] in ("question", "blocked"):
+            for_you.append({"key": f"q:{r['id']}:{r['turns']}", "kind": "question", "run": r["id"], **who,
+                            "title": title[:160], "detail": r["message"], "status": r["status"]})
+        elif r["status"] in ("running", "queued"):
+            running.append({"kind": "run", "run": r["id"], **who, "title": title[:160], "start": r["start"],
+                            "status": r["status"]})
+        for i, a in enumerate(r.get("for_you") or []):
+            if not a["done"]:
+                for_you.append({"key": f"s:{r['id']}:{i}", "kind": "followup", "run": r["id"], "i": i, **who,
+                                "title": a["text"]})
+    sids = {r["sid"] for r in runs}
+    for pid, ses in live.items():
+        running += [{"kind": "session", "project": pid, "name": names.get(pid, pid), "start": s["start"]}
+                    for k, s in ses.items() if k not in sids]
+
+    for p in active:
+        pid, who = p["id"], {"project": p["id"], "name": p["name"]}
+        raw = pm_explore.read(pid)
+        items, summaries = raw.get("items", []), pm_brief.summaries(pid)
+        kept = {pm_tracking.normal(i["title"]): i for i in items if i["kind"] == "step" and i["status"] == "accepted"}
+        if raw.get("state") == "running":
+            running.append({"kind": "explore", **who, "start": raw.get("start")})
+        if pm_brief.read(pid)["state"] == "running":
+            running.append({"kind": "brief", **who, "start": pm_brief.read(pid).get("start")})
+        merged = {n for d in repos.get(pid, []) for n in d.get("merged", [])}
+        to_decide = {pm_tracking.normal(i["question"]) for i in items if i["kind"] == "decision" and i["status"] == "proposed"}
+        for e in p["steps"]:
+            if e["done"]:
+                continue
+            for n in re.findall(r"\bPR\s*#?(\d+)", e["title"]):
+                if int(n) in merged:
+                    check.append({"key": f"f:{pid}:{n}", "kind": "tracking", **who,
+                                  "title": t("PR {n} is already merged", n=n),
+                                  "detail": t("Step to tick or rewrite: {s}", s=e["title"])})
+            base = {"key": f"e:{pid}:{e['raw']}", **who, "raw": e["raw"], "title": e["title"]}
+            extra = {"size": e["size"], "due": e["due"]}
+            if e["who"] == "ai":
+                k = kept.get(pm_tracking.normal(e["title"]), {})
+                ready.append({**base, **extra, "origin": "card", "detail": k.get("reason", ""), "source": k.get("source"),
+                              "criterion": k.get("criterion", ""), "mission": k.get("mission", ""), "busy": pid in busy})
+            elif e["who"] == "me" and pm_tracking.normal(e["title"]) in to_decide:
+                continue                        # the decision, with its options, replaces it and will tick it
+            elif e["who"] == "me":
+                for_you.append({**base, **extra, "kind": "step", "detail": e.get("summary", "")})
+            elif e["who"] == "wait" and pm.is_postponed(e["wait"]) and e["due"] and e["due"] <= pm.today():
+                for_you.append({**base, **extra, "kind": "step",
+                                "detail": t("You had postponed it to today. ") + e.get("summary", "")})
+            elif e["who"] == "wait":
+                waiting.setdefault(pm_tracking.normal(e["wait"]), {"cause": e["wait"], "items": []})["items"].append(base)
+            else:
+                check.append({**base, "kind": "triage"})
+        for i in items:
+            if i.get("status") != "proposed":
+                continue
+            base = {"key": f"p:{i['id']}", "id": i["id"], **who, "detail": i.get("reason", ""), "source": i.get("source")}
+            if i["kind"] == "decision":
+                base["detail"] = summaries.get(pm_tracking.normal(i["question"])) or base["detail"]
+                for_you.append({**base, "kind": "decision", "title": i["question"], "options": i["options"],
+                                "recommendation": i.get("recommendation", "")})
+            elif i["kind"] == "correction":
+                check.append({**base, "kind": "correction", "title": t("The card contradicts {f}", f=i["source"]["file"]),
+                              "old": i["old"], "new": i["new"]})
+            elif i["who"] == "ai":
+                ready.append({**base, "origin": "proposal", "title": i["title"], "size": i.get("size", ""), "due": "",
+                              "criterion": i.get("criterion", ""), "mission": i.get("mission", ""), "busy": pid in busy})
+            else:
+                check.append({**base, "kind": "proposal", "title": i["title"], "who": i["who"],
+                              "wait": i.get("wait", ""), "size": i.get("size", "")})
+        m = p["measure"] or {}
+        if m.get("error"):
+            check.append({"key": f"m:{pid}", "kind": "tracking", **who, "title": t("Progress cannot be counted"),
+                          "detail": m["error"]})
+        elif m and pm_tracking.date_ok(p["last"][:10]) and m["updated"] < p["last"][:10] and (
+                pm.dt.date.fromisoformat(p["last"][:10]) - pm.dt.date.fromisoformat(m["updated"])).days > 7:
+            check.append({"key": f"m:{pid}:{m['updated']}", "kind": "tracking", **who,
+                          "title": t("{src} is no longer up to date", src=m["source"]),
+                          "detail": t("Changed on {d}, while the project moved on {last}.", d=m["updated"], last=p["last"][:10])})
+        for d in repos.get(pid, []):
+            for_you += [{"key": f"pr:{x['url']}", "kind": "pr", **who, "title": x["title"], "number": x["number"],
+                         "url": x["url"], "ci": x["ci"], "repo": d["name"]} for x in d["prs"] if not x["draft"]]
+            what = [t("{n} uncommitted files", n=d["changes"])] * (d["changes"] > MAX_CHANGES)
+            what += [t("{n} unpushed commits", n=d["unpushed"])] * bool(d["unpushed"])
+            if what:
+                check.append({"key": f"d:{d['path']}", "kind": "repo", **who, "title": ", ".join(what),
+                              "detail": t("{repo}, branch {branch}", repo=d["name"], branch=d["branch"]), "path": d["path"]})
+        f = pm.jload(pm.PENDING / f"{pid}.json", {})
+        if f.get("tries", 0) >= 2:
+            check.append({"key": f"cr:{pid}", "kind": "report", **who, "title": t("Session report failing"),
+                          "detail": f.get("error", "")})
+
+    K = ("question", "decision", "pr", "followup", "step")     # same priority: what is settled in one click first
+    for_you.sort(key=lambda x: (x["kind"] != "question", x.get("due") or "9", rank.get(x["project"], 99), K.index(x["kind"])))
+    ready.sort(key=lambda x: (x["busy"], x.get("due") or "9", rank.get(x["project"], 99), "SML".find(x["size"] or "M")))
+    C = {"correction": 0, "report": 1, "proposal": 2, "tracking": 3, "repo": 4, "triage": 5}
+    check.sort(key=lambda x: (C[x["kind"]], rank.get(x["project"], 99)))
+    return {"for_you": for_you, "ready": ready, "waiting": sorted(waiting.values(), key=lambda g: -len(g["items"])),
+            "running": running, "check": check}
+
+
+def show(n=6):
+    j = today()
+    size = {"S": t(" (under 1 h)"), "M": t(" (half a day)"), "L": t(" (longer)")}
+
+    def block(title, xs, line):
+        if xs:
+            print(f"\n{title} ({len(xs)})" if len(xs) > n else f"\n{title}")
+            for x in xs[:n]:
+                print(f"  - {line(x)}")
+
+    kind = {"question": t("answer the agent"), "decision": t("decide"), "followup": t("an agent's follow-up"),
+            "pr": t("review the PR")}
+    block(t("FOR YOU"), j["for_you"], lambda x: f"[{x['project']}] " + (f"{kind[x['kind']]}: " if x["kind"] in kind else "")
+          + x["title"] + size.get(x.get("size"), "") + (t(" — before {d}", d=x["due"]) if x.get("due") else "")
+          + (f" → {' / '.join(x['options'])}" if x.get("options") else "") + (f" [{x['id']}]" if x.get("id") else ""))
+    block(t("AN AGENT CAN DO IT"), j["ready"], lambda x: f"[{x['project']}] {x['title']}{size.get(x['size'], '')}"
+          + (t(" — proposal {id}", id=x["id"]) if x["origin"] == "proposal" else ""))
+    block(t("RUNNING"), j["running"], lambda x: f"[{x['project']}] " + {
+        "run": t("queued agent") if x.get("status") == "queued" else t("agent"), "session": t("open session"),
+        "explore": t("exploration"), "brief": t("explaining the decisions")}[x["kind"]]
+        + (f": {x['title']}" if x.get("title") else ""))
+    block(t("WAITING"), j["waiting"], lambda g: t("{cause}: {n} step(s), ", cause=g["cause"], n=len(g["items"]))
+          + ", ".join(dict.fromkeys(i["project"] for i in g["items"])))
+    block(t("TO CHECK"), j["check"], lambda x: f"[{x['project']}] " + (t("to sort: ") if x["kind"] == "triage" else "")
+          + x["title"])
+    if not any(j.values()):
+        print(t("Nothing waiting. `pm explore --all` looks for what comes next."))
+
+
+if __name__ == "__main__":
+    print(json.dumps(today(), ensure_ascii=False, indent=1))

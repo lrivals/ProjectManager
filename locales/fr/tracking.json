@@ -1,0 +1,14 @@
+{
+ "unspecified cause": "cause non précisée",
+ "section “{name}” not found": "section « {name} » introuvable",
+ "no table with the expected column": "aucun tableau avec la colonne attendue",
+ "no numbered row with the expected columns": "aucune ligne chiffrée avec les colonnes attendues",
+ "no checkbox": "aucune case à cocher",
+ "column “{name}” missing": "colonne « {name} » absente",
+ "no entry": "aucune entrée",
+ "{n} crops to annotate": "{n} crops à annoter",
+ "{file} not found": "{file} introuvable",
+ "unknown reader ({names})": "lecteur inconnu ({names})",
+ "total is zero": "total nul",
+ "Tracking unreadable: {e}": "Suivi illisible : {e}"
+}

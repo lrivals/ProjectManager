@@ -1,0 +1,233 @@
+# ProjectManager
+
+**Automatic project tracking for people who juggle many projects with [Claude Code](https://claude.com/claude-code).**
+It notices what you work on, writes short session reports, keeps one card per project up to date, and every day tells
+you what is waiting for you, what an agent could do on its own, and what is blocked.
+
+[Version française](README.fr.md)
+
+![The "Today" page](docs/today.png)
+
+- **Zero-effort tracking.** Claude Code hooks, git hooks and a 20-minute scan detect sessions. When a session ends, a
+  small model writes a 2–4 sentence report and updates the project's card. Nothing to fill in.
+- **Typed next steps.** Each step says who can finish it: `@ai` (an agent, alone, on this computer), `@me` (a decision,
+  a review, a meeting), `@wait(cause)` (hardware, a third party). The interface sorts them for you.
+- **Proposals with evidence.** A read-only agent explores a project and proposes the few next steps that matter, the
+  decisions to take, and corrections to the card. Each proposal quotes a file; a program checks that the quote really
+  is there, otherwise the proposal is dropped. Nothing enters a card without your click.
+- **Decision briefs.** For a step that needs your choice, an agent writes a one-page brief: what is at stake, the
+  options, their consequences, a recommendation when the facts support one, with sources.
+- **Orchestrators.** Launch a headless Claude Code session on a project from the browser or from Telegram. It splits the
+  mission, delegates to subagents, checks the work and reports back. Queue agents one after another.
+- **Weekly review and slides.** Every Monday a review and a ranked priority list; every Sunday evening a short HTML
+  slideshow of the week's progress.
+- **English or French.** The interface, the Telegram bot, the AI's writing and the project files follow
+  `"language"` in `config.json`. Files written in either language are read in both.
+
+Python standard library only. No database, no server to host: everything is Markdown and JSON in one local folder.
+
+## Requirements
+
+- **Linux** (the scan, hooks and process checks use `/proc`, `cron` and `fcntl`). macOS is not supported yet.
+- **Python 3.9+** and **git**.
+- **Claude Code CLI** (`claude`), installed and logged in. ProjectManager calls it with `claude -p`; the cost of the
+  automatic reports is small (a Haiku call per session), agents and explorations use your subscription or API budget.
+- Optional: `gh` (pull requests and CI status), `notify-send` (desktop notifications), a terminal emulator (to resume
+  an agent's session by hand), a Telegram account.
+
+## Installation
+
+```bash
+git clone https://github.com/lrivals/ProjectManager.git ~/src/ProjectManager
+cd ~/src/ProjectManager
+python3 pm.py init          # language, folder that holds your projects, then one question per git repository found
+python3 pm.py install       # Claude Code hooks, git post-commit hooks, cron scan, CLAUDE.local.md in each project
+python3 pm.py test-ai       # should print "AI OK"
+echo "alias pm='python3 ~/src/ProjectManager/pm.py'" >> ~/.bashrc && source ~/.bashrc
+pm ui                       # the interface, in your browser
+```
+
+- `pm init --ai` drafts each new card from the project's README and git history (one AI call per project).
+- `pm init --yes --root ~/code` adds every repository under `~/code` without asking.
+- `install` backs up `~/.claude/settings.json` to `settings.json.bak-pm` first. You can run it again safely.
+- Your data lives in `~/.local/share/projectmanager` (override with `PM_HOME`). The code folder holds no personal data,
+  so you can `git pull` updates at any time.
+
+## Daily use
+
+Open `pm ui`. The **Today** page is enough most days. Without a browser, `pm now` says the same thing.
+
+| Page | What you do there |
+|---|---|
+| Today | Answer agents, decide, tick steps and launch several agents at once, see what is blocked or needs checking |
+| Projects | Gallery or table, search, filters |
+| A project | Tick, add, type or hand over a step; explore; change status, priority, due date; record an event; repositories and PRs |
+| Timeline | Every project over time, from one month to the whole history |
+| Agents | Follow an orchestrator and its subagents live, answer it, stop it, resume it in a terminal |
+| Journal | Session reports, weekly reviews, priorities |
+
+Shortcuts: `Ctrl K` go to, `/` search, `N` launch an agent, `Ctrl Enter` send an answer.
+
+The interface can launch agents, so it is locked: local address only, plus a private key (`state/ui.key`) that
+`pm ui` hands to your browser. If the page says "Interface locked", run `pm ui` again.
+
+## Project cards
+
+Each project is a folder `projects/<id>/` holding `PROJECT.md` (the card, editable by hand) and `timeline.md`
+(append-only). See [FORMAT.md](FORMAT.md).
+
+```markdown
+---
+id: solar-logger
+name: Solar logger
+status: active
+progress: 35
+paths: code/solar-logger
+---
+
+## Goal
+An ESP32 board that logs a small solar panel's output.
+
+## Current state
+- Logger writes to the SD card; calibration still missing.
+
+## Next steps
+- [ ] Calibrate the current sensor @ai @size(M)
+- [ ] Choose the storage format: CSV or SQLite @me
+- [ ] Measure a full sunny day @wait(sunny weather) @due(2027-03-01)
+
+## Blockers / open questions
+- No sun this week
+```
+
+| Marker | Meaning | Where it shows |
+|---|---|---|
+| `@ai` | An agent can do it and check it alone on this computer | Ready to launch |
+| `@me` | Decision, review, sending, meeting, sudo | For you |
+| `@wait(cause)` | Blocked by hardware or a third party | Waiting, grouped by cause |
+| none | Not sorted yet, never offered to an agent | To check |
+
+Optional: `@size(S|M|L)` (under an hour, half a day, longer) and `@due(YYYY-MM-DD)`.
+
+**Counted progress.** A `tracking:` line tells which project file to count (a table of work items, checkboxes, a CSV…).
+Progress is then `done/total`, updates itself, and neither the AI nor the interface can change it. Without it, progress
+is an estimate, shown as such.
+
+## How it works
+
+| When | Who | Cost |
+|---|---|---|
+| You open Claude Code in a project folder | `SessionStart` hook: marks the session open, injects the compact card (~250 tokens) | ~0 |
+| A major step forward | Claude runs `pm report <id> "…"` by itself, as `CLAUDE.local.md` asks | ~0 |
+| You close Claude Code | `SessionEnd` hook: commits, changed files and a transcript excerpt, then a report written by **haiku** | ~5k tokens |
+| You work outside Claude (editor, LaTeX, commits) | `cron` runs `pm scan` every 20 min; 60 min of silence closes the session | 0, then ~5k |
+| Monday morning, computer on | `pm weekly`: review, priorities, plan of the week (**sonnet**) | a few thousand tokens |
+| Sunday evening, computer on | `pm slides`: slides of the week (**sonnet**) | a few thousand tokens |
+| Each night from 2 am | exploration of up to 3 active projects that moved (**sonnet**, read-only) | a few cents per project |
+
+Components only talk through files: `state/events.jsonl` (append-only log) and `state/pending/<project>.json`
+(activity not summarized yet). If the AI is unreachable nothing is lost: the report waits and the scan tries again.
+
+`pm docs` writes a block in each project's `CLAUDE.local.md` (excluded from git locally, never committed). Only the
+text between the `pm:begin` and `pm:end` markers is regenerated.
+
+## Agents
+
+An **orchestrator** is a headless Claude Code session launched in the project folder. It reads the project's own
+instructions, splits the mission, delegates to subagents, checks, then reports with `pm report`.
+
+| Mode | What it may do |
+|---|---|
+| `auto` | Change files and run commands; an automatic check blocks risky actions |
+| `edit` | Change files; commands not already allowed, tests included, are refused |
+| `analysis` | Read and propose a plan, change nothing |
+
+- If it needs a decision, it stops and waits for your answer; your answer resumes the same session.
+- **Isolated copy**: it works in a git worktree, on the branch `worktree-pm-<id>`. Merging it is up to you.
+- **Queue**: beyond `agent_max` agents, the others wait. One agent at a time per folder, unless isolated.
+- **Ceiling**: an API-equivalent cost ceiling per turn. Beyond it, the agent stops; answer "continue" for a new turn.
+- Its instructions forbid pushing, publishing, deleting data and unrequested commits. **These are instructions, not a
+  sandbox: review its work.**
+
+### Autonomous projects
+
+A project set to `autonomy: full` (`pm set <id> autonomy full`) moves on by itself: at each scan, if one of its
+repositories has no agent and the quota allows it, an agent resumes the work there. It commits and merges locally; it
+pushes only if you set `"pace_push": true`. The weekly-quota ceiling (`explore_quota`, 70 % by default, 100 % in the
+last `pace_release` hours before the reset) applies to every automatic call. `pm pace` shows where things stand.
+
+## Telegram (optional)
+
+`pm telegram` links a bot in two minutes: create one with @BotFather, paste its token, send the code shown.
+
+`/today`, `/decisions`, `/launch`, `/agents`, `/projects`, `/check`, `/waiting`, `/explore`, `/journal`, `/settings`,
+`/mission <project> <text>`. Every launch asks for a confirmation that shows what goes to the agent.
+
+- The computer polls Telegram: no port is opened. When the computer is off, nothing answers.
+- Only your account is listened to. Whoever takes over your Telegram account can launch agents on your computer:
+  turn on two-step verification.
+- A bot's messages go through Telegram's servers in clear. `pm set <id> telegram no` hides a project completely.
+
+## Configuration
+
+`pm config` shows `config.json`; `pm config <key> <value>` changes a key.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `language` | `en` | `en` or `fr`: interface, AI output, project files |
+| `user_name` | empty | How the AI prompts call you |
+| `user_context` | empty | One or two sentences the weekly planner should know (job, working hours…) |
+| `docs_root` | `~` | Where relative project paths start |
+| `idle_minutes` | 60 | Silence that closes an inferred session |
+| `model_session` / `model_weekly` | haiku / sonnet | Models of the reports and of the weekly review |
+| `agent_model`, `agent_mode`, `agent_budget`, `agent_max` | opus, auto, 10, 3 | Orchestrator defaults |
+| `explore_model`, `explore_budget`, `explore_max`, `explore_auto` | sonnet, 1, 3, true | Night exploration |
+| `explore_quota` | 0.70 | Share of the weekly quota automation may use |
+| `pace_auto`, `pace_push`, `pace_release` | true, false, 6 | Autonomous projects |
+| `editor` | `code` | Command that opens a folder in your editor |
+| `ui_port` | 8765 | Port of the interface |
+
+After changing the language, run `pm docs` and `pm install` to rewrite the instructions in the new language.
+
+## Commands
+
+```bash
+pm now                            # for you, ready to launch, waiting, to check
+pm status --brief                 # ranking + next steps
+pm explore <id>                   # look for what comes next (--show, --accept ID, --reject ID, --decide ID "choice")
+pm brief <id>                     # explain the open decisions
+pm report <id> "What was done" --milestone "..." --done "step" --step "new step @ai" --unblock "..."
+pm log <id> DECISION "Text"
+pm set <id> priority 1            # also: status, due, progress, tracking, autonomy, telegram
+pm undo <id>                      # restore the previous version of the card (30 kept)
+pm new <id> "Name" path/to/folder
+pm agent <id> "Mission" --mode analysis   # --model, --budget, --worktree, --folder, --after
+pm agents / pm agent-reply <run> "..." / pm agent-stop <run>
+pm weekly / pm slides / pm pace / pm summarize --all
+pm ui [--stop]                    # the interface
+```
+
+Inside Claude Code, `/pm` gives the most useful actions and a plan for the day.
+
+## Privacy
+
+Everything stays on your computer, except what you send to Anthropic through Claude Code (cards, activity excerpts,
+files the agents read) and, if you enable it, to Telegram. Agents launched by the explorer and the brief writer are
+read-only and locked inside the project folder; they never open other projects' cards. Session transcripts are only
+summarized into the project whose files were written.
+
+## Tests
+
+```bash
+python3 -m unittest discover tests      # ~150 tests, a fake `claude`, no network, no real data
+python3 tools/i18n_keys.py fr           # strings missing from the French catalog (should print {})
+```
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Translations into other languages are welcome: add `locales/<code>/` and
+`templates/<code>/`, and the vocabulary of project files in `pm_i18n.py`.
+
+## License
+
+[MIT](LICENSE)

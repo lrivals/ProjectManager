@@ -1,0 +1,81 @@
+# ProjectManager
+
+**Suivi automatique de projets pour qui mène beaucoup de projets avec [Claude Code](https://claude.com/claude-code).**
+Il voit sur quoi tu travailles, rédige de courts comptes rendus de session, tient à jour une fiche par projet, et te dit
+chaque jour ce qui t'attend, ce qu'un agent peut faire seul, et ce qui est bloqué.
+
+[English version](README.md)
+
+- **Suivi sans effort.** Les hooks de Claude Code, les hooks git et un scan toutes les 20 minutes détectent les
+  sessions. À la fin d'une session, un petit modèle rédige un compte rendu de 2 à 4 phrases et met la fiche à jour.
+- **Étapes typées.** Chaque étape dit qui peut la finir : `@ia` (un agent, seul, sur ce PC), `@toi` (décision,
+  relecture, réunion), `@attente(cause)` (matériel, tiers). L'interface les trie pour toi.
+- **Propositions avec preuve.** Un agent en lecture seule explore un projet et propose les quelques étapes qui comptent,
+  les décisions à prendre et les corrections de la fiche. Chaque proposition cite un fichier ; un programme vérifie que
+  la citation y est, sinon elle est écartée. Rien n'entre dans une fiche sans ton clic.
+- **Fiches de décision.** Pour une étape qui attend ton choix : l'enjeu, les options, leurs conséquences, un conseil
+  quand les faits le permettent, avec les sources.
+- **Orchestrateurs.** Lance une session Claude Code sans écran sur un projet, depuis le navigateur ou Telegram. Mets
+  des agents à la suite l'un de l'autre.
+- **Bilan et slides de la semaine**, le lundi et le dimanche soir.
+- **Français ou anglais** : `"language": "fr"` dans `config.json`. Les fichiers écrits dans une langue se lisent dans
+  l'autre.
+
+Bibliothèque standard de Python uniquement. Ni base de données ni serveur à héberger : du Markdown et du JSON dans un
+dossier local.
+
+## Prérequis
+
+**Linux**, **Python 3.9+**, **git**, et le **CLI Claude Code** (`claude`) installé et connecté. En option : `gh`,
+`notify-send`, un émulateur de terminal, un compte Telegram.
+
+## Installation
+
+```bash
+git clone https://github.com/lrivals/ProjectManager.git ~/src/ProjectManager
+cd ~/src/ProjectManager
+python3 pm.py init --lang fr     # dossier qui contient tes projets, puis une question par dépôt git trouvé
+python3 pm.py install            # hooks Claude Code, hooks git, scan cron, CLAUDE.local.md dans chaque projet
+python3 pm.py test-ai            # doit afficher « IA OK »
+echo "alias pm='python3 ~/src/ProjectManager/pm.py'" >> ~/.bashrc && source ~/.bashrc
+pm ui                            # l'interface, dans ton navigateur
+```
+
+`pm init --ai` rédige chaque nouvelle fiche à partir du README et de l'historique git du projet. Tes données vivent dans
+`~/.local/share/projectmanager` (ou `PM_HOME`) : le dossier du code ne contient rien de personnel, `git pull` suffit
+pour mettre à jour.
+
+## Au quotidien
+
+Ouvre `pm ui`. La page **Aujourd'hui** suffit la plupart du temps ; sans navigateur, `pm now` dit la même chose. Les
+pages Projets, Frise, Agents et Journal donnent le reste. Raccourcis : `Ctrl K` aller à, `/` rechercher, `N` lancer un
+agent.
+
+Les commandes acceptent aussi les noms français des options (`pm report <id> "…" --jalon "…" --fait "…" --etape "…"`,
+`pm explore <id> --voir`, `pm agent … --mode analyse`), et `pm set <id> statut "en pause"`.
+
+## Fiches
+
+Voir [FORMAT.fr.md](FORMAT.fr.md). Repères : `@ia`, `@toi`, `@attente(cause)`, `@taille(S|M|L)`, `@pour(AAAA-MM-JJ)`.
+Une ligne `suivi:` fait compter l'avancement dans un fichier du projet plutôt que l'estimer.
+
+## Agents, rythme et Telegram
+
+Un orchestrateur travaille en mode `auto`, `edit` (édition) ou `analysis` (analyse), éventuellement dans une copie
+isolée (worktree git). Sa consigne lui interdit push, publication, suppression de données et commits non demandés :
+**c'est une consigne, pas un bac à sable, relis son travail.** Un projet en `autonomie: libre` avance seul quand le
+quota le permet ; il ne pousse que si `"pace_push": true`. Le plafond hebdomadaire (`explore_quota`, 70 % par défaut)
+s'applique à toute l'automatisation.
+
+`pm telegram` relie un bot (@BotFather) : `/today`, `/decisions`, `/launch`, `/agents`, `/projects`, `/check`,
+`/waiting`, `/explore`, `/journal`, `/settings`, `/mission` (les anciennes commandes `/jour`, `/lancer`… marchent
+aussi). Les messages d'un bot passent en clair chez Telegram : `pm set <id> telegram non` masque un projet.
+
+## Réglages, commandes, tests
+
+Les réglages, la liste complète des commandes et le fonctionnement interne sont décrits dans le
+[README anglais](README.md#configuration). Tests : `python3 -m unittest discover tests`.
+
+## Licence
+
+[MIT](LICENSE)

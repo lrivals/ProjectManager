@@ -1,0 +1,15 @@
+# Personal data never lives in the code folder (it is in $PM_HOME), but guard against a data folder created here
+projects/
+state/
+reports/
+reviews/
+slides/
+PRIORITIES.md
+config.json
+dashboard.html
+# Python and tools
+__pycache__/
+*.pyc
+.ruff_cache/
+.pytest_cache/
+.venv/

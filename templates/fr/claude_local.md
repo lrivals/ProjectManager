@@ -1,0 +1,35 @@
+## Suivi ProjectManager (projet `{id}`)
+
+Ci-dessous, `pm` abrège `{pm}` : écrire la commande complète.
+
+| Moment | Qui | Quoi |
+|---|---|---|
+| Début de session | automatique (hook) | Session marquée ouverte, fiche du projet injectée. Si la fiche contredit ce que tu vois dans le dossier, corrige-la avec `pm report`. |
+| Avancée majeure | **toi, sans attendre qu'on te le demande** | `pm report` (voir dessous). |
+| Fin de session | automatique (hook) | Commits, fichiers modifiés et CR, puis mise à jour de la fiche. Rien à lancer. |
+
+**Avancée majeure** : lot, tâche ou sprint terminé ; décision qui engage la suite ; résultat mesuré ;
+livraison ; blocage découvert ou levé. Pas un commit courant, ni une étape intermédiaire.
+
+```bash
+{pm} report {id} "2 à 4 phrases : ce qui est fait, vérifié, et ce qui reste" \
+  --jalon "texte court" --fait "extrait d'une étape ouverte" --etape "nouvelle étape @{ai}"
+```
+
+Options répétables : `--jalon`, `--decision`, `--ajout` (frise), `--etat` et `--perime` (ajouter ou retirer une ligne de
+« {state} »), `--fait`, `--etape`, `--blocage`, `--debloque`. Ce qui devient faux se retire avec `--perime` ou `--debloque`.
+Finir chaque nouvelle étape par `@{ai}` (un agent peut la faire et la vérifier seul sur ce PC), `@{me}` (décision, relecture,
+envoi : {user} seul) ou `@{wait}(cause)` (matériel, réponse d'un tiers).
+Voir la fiche : `pm show {id}`. N'indiquer que ce qui est fait et vérifié ; `--avancement N` seulement s'il se justifie.
+Écrire entre guillemets doubles, sans `$` ni accent grave.
+
+**Conflits**
+- Ne jamais éditer à la main `projects/`, `reports/` ou `state/` de ProjectManager : passer par `pm`, qui pose un
+  verrou et relit la fiche avant d'écrire. Plusieurs sessions peuvent donc reporter en même temps.
+- Seule la session principale reporte, jamais un sous-agent.
+- Si une autre session est ouverte sur le projet (signalé au démarrage) : relire un fichier juste avant de le modifier.
+- Conflit git : le signaler, ne jamais écraser un côté sans accord. Pas de commit ni de push pour les besoins du suivi.
+- Les règles du projet priment. Ce report s'ajoute à son suivi propre (journal, ADR, roadmap), il ne le remplace pas.
+- **Confidentialité** : `pm` écrit dans un dossier local, hors de ce projet. C'est la seule écriture extérieure
+  admise par cette consigne. Y rester général : pas de noms de personnes, de données ni de secrets. Ne rien
+  recopier d'un autre projet, et ne jamais citer ProjectManager dans un fichier suivi par git ou un message de commit.

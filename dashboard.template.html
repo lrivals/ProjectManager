@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ProjectManager</title>
+<style>
+:root{
+  color-scheme: light;
+  --bg:#f6f5f2; --surface-1:#ffffff; --surface-2:#efeee9; --line:#e2e0d9;
+  --text-primary:#191919; --text-secondary:#666666; --text-tertiary:#8c8c8c;
+  --series-1:#257de0; --series-2:#f47230; --series-3:#00b894; --neutral:#9c9c9c;
+  --accent:#257de0; --good:#008a17; --warn:#b26b00;
+  --radius:10px; --shadow:0 1px 2px rgba(0,0,0,.04),0 4px 14px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme: dark){
+  :root:where(:not([data-theme="light"])){
+    color-scheme: dark;
+    --bg:#111111; --surface-1:#191919; --surface-2:#222222; --line:#2e2e2e;
+    --text-primary:#efefef; --text-secondary:#9c9c9c; --text-tertiary:#777;
+    --series-1:#338ced; --series-2:#e76624; --series-3:#00a888; --neutral:#7a7a7a;
+    --accent:#338ced; --good:#0aac23; --warn:#d28e05; --shadow:none;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#111111; --surface-1:#191919; --surface-2:#222222; --line:#2e2e2e;
+  --text-primary:#efefef; --text-secondary:#9c9c9c; --text-tertiary:#777;
+  --series-1:#338ced; --series-2:#e76624; --series-3:#00a888; --neutral:#7a7a7a;
+  --accent:#338ced; --good:#0aac23; --warn:#d28e05; --shadow:none;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text-primary);
+  font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;padding:28px 32px 8px}
+header h1{font-size:22px;margin:0;font-weight:650;letter-spacing:-.01em}
+header .meta{color:var(--text-secondary);font-size:13px}
+header .sp{flex:1}
+button,select{font:inherit;color:inherit;background:var(--surface-1);border:1px solid var(--line);
+  border-radius:8px;padding:5px 10px;cursor:pointer}
+button[aria-pressed="true"]{background:var(--text-primary);color:var(--surface-1);border-color:var(--text-primary)}
+main{padding:8px 32px 48px;display:grid;gap:20px}
+section{background:var(--surface-1);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 20px}
+section>h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-secondary);margin:0 0 12px;font-weight:600;display:flex;align-items:center;gap:10px}
+section>h2 .sp{flex:1}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.kpi{background:var(--surface-2);border-radius:8px;padding:12px 14px}
+.kpi b{display:block;font-size:24px;font-weight:650;font-variant-numeric:tabular-nums}
+.kpi span{color:var(--text-secondary);font-size:12px}
+.two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px}
+@media(max-width:900px){.two{grid-template-columns:1fr} header,main{padding-left:16px;padding-right:16px}}
+ol.prio{margin:0;padding:0;list-style:none;counter-reset:p}
+ol.prio li{counter-increment:p;display:grid;grid-template-columns:28px 1fr auto;gap:10px;padding:9px 0;border-top:1px solid var(--line);cursor:pointer}
+ol.prio li:first-child{border-top:0}
+ol.prio li::before{content:counter(p);font-weight:650;color:var(--text-tertiary);font-variant-numeric:tabular-nums}
+ol.prio .n{font-weight:600}
+ol.prio .s{color:var(--text-secondary);font-size:13px}
+ol.prio .sc{color:var(--text-tertiary);font-size:12px;font-variant-numeric:tabular-nums}
+.md h1{display:none}.md h2{font-size:15px;margin:14px 0 6px}.md h3{font-size:14px;margin:10px 0 4px}
+.md p,.md li{color:var(--text-primary)}.md ul,.md ol{padding-left:20px;margin:4px 0}
+.md code{background:var(--surface-2);padding:1px 5px;border-radius:4px;font-size:12.5px}
+.md em{color:var(--text-secondary)}
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+.card{border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;cursor:pointer;background:var(--surface-1);transition:border-color .15s}
+.card:hover{border-color:var(--text-tertiary)}
+.card h3{margin:0 0 4px;font-size:15px;display:flex;gap:8px;align-items:center}
+.live{width:8px;height:8px;border-radius:50%;background:var(--good);display:inline-block;box-shadow:0 0 0 3px color-mix(in srgb,var(--good) 25%,transparent)}
+.chip{font-size:11.5px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--text-secondary);white-space:nowrap}
+.chip.active{color:var(--good);border-color:color-mix(in srgb,var(--good) 40%,var(--line))}
+.chip.paused{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 40%,var(--line))}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--text-secondary);font-size:12.5px}
+.bar{height:6px;background:var(--surface-2);border-radius:4px;overflow:hidden;margin:10px 0 4px}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:4px}
+.card ul{margin:8px 0 0;padding-left:18px;font-size:13px}
+.card ul li{margin:2px 0}
+.collab{font-size:12.5px;color:var(--text-secondary);margin-top:6px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+/* frise */
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--text-secondary);font-weight:400;text-transform:none;letter-spacing:0}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+#tl{width:100%;overflow-x:auto}
+#tl svg{display:block}
+#tl .lane{font-size:12px;fill:var(--text-secondary);cursor:pointer}
+#tl .lane:hover{fill:var(--text-primary)}
+#tl .grid{stroke:var(--line)}
+#tl .axis{font-size:11px;fill:var(--text-tertiary)}
+#tl .today{stroke:var(--accent);stroke-dasharray:3 3}
+#tl .m{cursor:pointer}
+#tip{position:fixed;pointer-events:none;background:var(--text-primary);color:var(--surface-1);font-size:12.5px;padding:7px 10px;border-radius:7px;max-width:340px;opacity:0;transition:opacity .1s;z-index:20}
+#tip b{display:block;font-weight:600}
+/* detail panel */
+#panel{position:fixed;inset:0 0 0 auto;width:min(620px,100vw);background:var(--surface-1);border-left:1px solid var(--line);transform:translateX(100%);transition:transform .2s ease;z-index:10;overflow-y:auto;padding:24px 28px}
+#panel.open{transform:none;box-shadow:-10px 0 30px rgba(0,0,0,.12)}
+#panel h2{margin:0 0 6px;font-size:20px}
+#panel .close{position:sticky;top:0;float:right}
+.vt{list-style:none;margin:8px 0 0;padding:0 0 0 18px;border-left:2px solid var(--line)}
+.vt li{position:relative;padding:4px 0 10px 8px;font-size:13px}
+.vt li::before{content:"";position:absolute;left:-25px;top:9px;width:10px;height:10px;border-radius:50%;background:var(--c,var(--neutral));box-shadow:0 0 0 2px var(--surface-1)}
+.vt li.MILESTONE::before{border-radius:2px;transform:rotate(45deg)}
+.vt li.REPORT::before{background:var(--surface-1);border:2px solid var(--neutral)}
+.vt .d{color:var(--text-tertiary);font-variant-numeric:tabular-nums;margin-right:6px}
+.vt .t{font-size:11px;color:var(--text-secondary);margin-right:6px}
+details.cr{border-top:1px solid var(--line);padding:8px 0}
+details.cr summary{cursor:pointer;font-weight:600}
+.empty{color:var(--text-tertiary);font-style:italic}
+</style>
+</head>
+<body>
+<header>
+  <h1>ProjectManager</h1><span class="meta" id="gen"></span><span class="sp"></span>
+  <button id="theme" title="Toggle light/dark">◐</button>
+</header>
+<main>
+  <section><div class="kpis" id="kpis"></div></section>
+  <div class="two">
+    <section><h2 data-i18n>Computed priorities</h2><ol class="prio" id="prio"></ol></section>
+    <section><h2 data-i18n>Review of the week</h2><div class="md" id="prioMd"></div></section>
+  </div>
+  <section>
+    <h2><span data-i18n>Timeline</span> <span class="sp"></span>
+      <span class="legend">
+        <span><svg width="12" height="12"><rect x="2" y="2" width="8" height="8" transform="rotate(45 6 6)" fill="var(--series-3)"/></svg><span data-i18n>Milestone</span></span>
+        <span><svg width="12" height="12"><circle cx="6" cy="6" r="5" fill="var(--series-1)"/></svg><span data-i18n>Decision</span></span>
+        <span><svg width="12" height="12"><circle cx="6" cy="6" r="4" fill="var(--series-2)"/></svg><span data-i18n>Addition</span></span>
+        <span><svg width="12" height="12"><circle cx="6" cy="6" r="3.5" fill="none" stroke="var(--neutral)" stroke-width="2"/></svg><span data-i18n>Report</span></span>
+      </span>
+      <span class="filters" id="range"></span>
+    </h2>
+    <div id="tl"></div>
+  </section>
+  <section>
+    <h2><span data-i18n>Projects</span> <span class="sp"></span><span class="filters" id="statf"></span></h2>
+    <div class="grid" id="cards"></div>
+  </section>
+  <section><h2 data-i18n>Latest reports</h2><div id="crs"></div></section>
+</main>
+<aside id="panel" aria-hidden="true"></aside>
+<div id="tip"></div>
+<script>
+const DATA = /*__DATA__*/null;
+const I18N = DATA.i18n || {};
+const T = (s, v) => { let r = (I18N.strings || {})[s] ?? s; if (v) r = r.replace(/\{(\w+)\}/g, (m, k) => k in v ? v[k] : m); return r; };
+const LOC = I18N.lang === "fr" ? "fr-FR" : "en-GB";
+document.documentElement.lang = I18N.lang || "en";
+document.querySelectorAll("[data-i18n]").forEach(e => e.textContent = T(e.textContent));
+document.querySelectorAll("[title]").forEach(e => e.title = T(e.title));
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const TCOL = {MILESTONE:"var(--series-3)", DECISION:"var(--series-1)", ADDED:"var(--series-2)", REPORT:"var(--neutral)"};
+const TLAB = {MILESTONE:T("Milestone"), DECISION:T("Decision"), ADDED:T("Addition"), REPORT:T("Session report")};
+const STLAB = {active:T("active"), paused:T("paused"), idea:T("idea"), done:T("done")};
+const SECTION = k => (I18N.sections || {})[k] || k;
+const parseD = s => { if(!s) return null; const p = s.split("-").map(Number); return new Date(p[0], (p[1]||1)-1, p[2]||15); };
+const daysAgo = s => { const d = parseD(s); return d ? Math.round((Date.now()-d)/864e5) : null; };
+
+function md(src){
+  const lines = (src||"").split("\n"); let out = "", list = null;
+  const inline = t => esc(t).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/`(.+?)`/g,"<code>$1</code>").replace(/_(.+?)_/g,"<em>$1</em>")
+      .replace(/^\[ \] /,"☐ ").replace(/^\[x\] /i,"☑ ");
+  const close = () => { if(list){ out += `</${list}>`; list = null; } };
+  for (const l of lines){
+    let m;
+    if ((m = l.match(/^(#{1,3})\s+(.*)/))){ close(); out += `<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`; }
+    else if ((m = l.match(/^\s*[-*]\s+(.*)/))){ if(list!=="ul"){close(); out+="<ul>"; list="ul";} out += `<li>${inline(m[1])}</li>`; }
+    else if ((m = l.match(/^\s*\d+\.\s+(.*)/))){ if(list!=="ol"){close(); out+="<ol>"; list="ol";} out += `<li>${inline(m[1])}</li>`; }
+    else if (l.trim()){ close(); out += `<p>${inline(l)}</p>`; }
+    else close();
+  }
+  close(); return out;
+}
+const statClass = s => s==="active" ? "active" : (s==="paused" ? "paused" : "");
+const steps = p => (p.sections.steps||"").split("\n").filter(l=>/\[ \]/.test(l)).map(l=>l.replace(/^\s*-\s*\[ \]\s*/,""));
+
+/* ── KPIs ── */
+function kpis(){
+  const P = DATA.projects, act = P.filter(p=>p.status==="active");
+  const wk = P.flatMap(p=>p.timeline).filter(e=>{const d=daysAgo(e.date); return d!==null && d<=7;});
+  const stale = act.filter(p=>{const d=daysAgo(p.last); return d!==null && d>21;});
+  const items = [[act.length,T("active projects")],[P.filter(p=>p.status==="paused").length,T("paused")],
+    [wk.length,T("events over 7 days")],[stale.length,T("active without activity for 3 weeks")],
+    [P.filter(p=>p.live).length,T("session(s) running")]];
+  $("#kpis").innerHTML = items.map(([v,l])=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join("");
+}
+
+/* ── Priorities ── */
+function prio(){
+  const P = DATA.projects.filter(p=>p.status!=="done").sort((a,b)=>b.score-a.score).slice(0,7);
+  $("#prio").innerHTML = P.map(p=>{
+    const s = steps(p)[0] || T("Define the next step");
+    const due = p.due ? ` · ⏰ ${esc(p.due)}` : "";
+    return `<li data-id="${p.id}"><div><div class="n">${esc(p.name)}</div><div class="s">${esc(s)}${due}</div></div><span class="sc">${p.score}</span></li>`;
+  }).join("");
+  $("#prio").onclick = e => { const li = e.target.closest("li"); if(li) open(li.dataset.id); };
+  $("#prioMd").innerHTML = DATA.prio ? md(DATA.prio) : `<p class="empty">${T("The first weekly review is generated on Monday morning (or with <code>pm weekly</code>).")}</p>`;
+}
+
+/* ── Timeline (one lane per project) ── */
+let RANGE = 180;
+function timeline(){
+  const W = Math.max(760, $("#tl").clientWidth), LW = 190, RP = 24, RH = 30, TOP = 28;
+  const P = DATA.projects.filter(p=>p.timeline.length).sort((a,b)=>b.score-a.score);
+  const today = new Date(); const all = P.flatMap(p=>p.timeline.map(e=>parseD(e.date))).filter(Boolean);
+  const t0 = RANGE ? new Date(today - RANGE*864e5) : new Date(Math.min(...all));
+  const t1 = new Date(+today + 7*864e5);
+  const x = d => LW + (d - t0) / (t1 - t0) * (W - LW - RP);
+  const H = TOP + P.length*RH + 10;
+  let g = `<svg width="${W}" height="${H}" role="img" aria-label="${esc(T("Timeline of the projects"))}">`;
+  // monthly ticks
+  const m = new Date(t0.getFullYear(), t0.getMonth()+1, 1), months = [];
+  for (let d = new Date(m); d <= t1; d.setMonth(d.getMonth()+1)) months.push(new Date(d));
+  const every = Math.ceil(months.length/12);
+  months.forEach((d,i)=>{ const X = x(d); g += `<line class="grid" x1="${X}" x2="${X}" y1="${TOP-6}" y2="${H-6}"/>`;
+    if(i%every===0) g += `<text class="axis" x="${X+3}" y="${TOP-12}">${d.toLocaleDateString(LOC,{month:"short",year:"2-digit"})}</text>`; });
+  g += `<line class="today" x1="${x(today)}" x2="${x(today)}" y1="${TOP-6}" y2="${H-6}"/>`;
+  P.forEach((p,i)=>{
+    const y = TOP + i*RH + RH/2;
+    g += `<line class="grid" x1="${LW}" x2="${W-RP}" y1="${y}" y2="${y}" stroke-opacity=".5"/>`;
+    g += `<text class="lane" data-id="${p.id}" x="0" y="${y+4}">${esc(p.name.length>26?p.name.slice(0,25)+"…":p.name)}</text>`;
+    const same = {}; p.timeline.forEach(e=>same[e.date]=(same[e.date]||0)+1); const seen = {};
+    p.timeline.forEach(e=>{
+      const d = parseD(e.date); if(!d || d < t0) return;
+      const k = seen[e.date] = (seen[e.date]||0)+1, n = same[e.date];
+      const X = x(d) + (k - (n+1)/2) * Math.min(9, 40/n);   // spreads the events of the same day
+      const tip = `data-tip="${esc(e.text)}" data-h="${esc(p.name)} · ${TLAB[e.type]||e.type} · ${esc(e.date)}"`;
+      g += `<circle class="m" cx="${X}" cy="${y}" r="10" fill="transparent" ${tip}/>`; // hover zone
+      if (e.type==="MILESTONE") g += `<rect x="${X-5}" y="${y-5}" width="10" height="10" transform="rotate(45 ${X} ${y})" fill="${TCOL.MILESTONE}" stroke="var(--surface-1)" stroke-width="2" pointer-events="none"/>`;
+      else if (e.type==="REPORT") g += `<circle cx="${X}" cy="${y}" r="4" fill="var(--surface-1)" stroke="${TCOL.REPORT}" stroke-width="2" pointer-events="none"/>`;
+      else g += `<circle cx="${X}" cy="${y}" r="${e.type==="DECISION"?5:4}" fill="${TCOL[e.type]||TCOL.ADDED}" stroke="var(--surface-1)" stroke-width="2" pointer-events="none"/>`;
+    });
+  });
+  $("#tl").innerHTML = g + "</svg>";
+  $("#tl").querySelectorAll(".lane").forEach(n => n.onclick = () => open(n.dataset.id));
+}
+function ranges(){
+  const R = [[30,T("1 month")],[90,T("3 months")],[180,T("6 months")],[365,T("1 year")],[0,T("All")]];
+  $("#range").innerHTML = R.map(([v,l])=>`<button data-v="${v}" aria-pressed="${v===RANGE}">${l}</button>`).join("");
+  $("#range").onclick = e => { const b = e.target.closest("button"); if(!b) return; RANGE = +b.dataset.v; ranges(); timeline(); };
+}
+const tip = $("#tip");
+document.addEventListener("mousemove", e => {
+  const t = e.target.closest && e.target.closest("[data-tip]");
+  if (!t){ tip.style.opacity = 0; return; }
+  tip.innerHTML = `<b>${t.dataset.h}</b>${t.dataset.tip}`;
+  const w = tip.offsetWidth; tip.style.left = Math.min(e.clientX+14, innerWidth-w-10)+"px"; tip.style.top = (e.clientY+14)+"px"; tip.style.opacity = 1;
+});
+
+/* ── Cards ── */
+let STAT = "active";
+function cards(){
+  const S = [["active",T("Active")],["paused",T("Paused")],["done",T("Finished")],["",T("All")]];
+  $("#statf").innerHTML = S.map(([v,l])=>`<button data-v="${v}" aria-pressed="${v===STAT}">${l}</button>`).join("");
+  $("#statf").onclick = e => { const b = e.target.closest("button"); if(!b) return; STAT = b.dataset.v; cards(); };
+  const P = DATA.projects.filter(p=>!STAT || p.status===STAT).sort((a,b)=>b.score-a.score);
+  $("#cards").innerHTML = P.map(p=>{
+    const d = daysAgo(p.last), last = d===null ? "?" : d===0 ? T("today") : T("{n} d ago", {n: d});
+    return `<div class="card" data-id="${p.id}">
+      <h3>${p.live?`<span class="live" title="${esc(T("Session running"))}"></span>`:""}${esc(p.name)}</h3>
+      <div class="row"><span class="chip ${statClass(p.status)}">${esc(STLAB[p.status]||p.status)}</span><span>${last}</span>${p.due?`<span>⏰ ${esc(p.due)}</span>`:""}<span style="margin-left:auto;font-variant-numeric:tabular-nums">${p.progress}%</span></div>
+      <div class="bar"><i style="width:${p.progress}%"></i></div>
+      <ul>${steps(p).slice(0,2).map(s=>`<li>${esc(s)}</li>`).join("") || `<li class="empty">${T("no step defined")}</li>`}</ul>
+      <div class="collab">👥 ${esc(p.collab||"solo")}</div></div>`;
+  }).join("") || `<p class="empty">${T("No project in this category.")}</p>`;
+  $("#cards").onclick = e => { const c = e.target.closest(".card"); if(c) open(c.dataset.id); };
+}
+
+/* ── Project panel ── */
+function open(id){
+  const p = DATA.projects.find(x=>x.id===id); if(!p) return;
+  const S = p.sections, sec = k => S[k] ? `<h3>${esc(SECTION(k))}</h3><div class="md">${md(S[k])}</div>` : "";
+  const tl = [...p.timeline].reverse().map(e=>`<li class="${e.type}" style="--c:${TCOL[e.type]||TCOL.ADDED}"><span class="d">${esc(e.date)}</span><span class="t">${TLAB[e.type]||e.type}</span>${esc(e.text)}</li>`).join("");
+  $("#panel").innerHTML = `<button class="close" id="closeP">✕</button>
+    <h2>${esc(p.name)}</h2>
+    <div class="row"><span class="chip ${statClass(p.status)}">${esc(STLAB[p.status]||p.status)}</span><span>${p.progress}%</span>${p.since?`<span>${esc(T("since {d}", {d: p.since}))}</span>`:""}<span>${esc(T("last activity {d}", {d: p.last||"?"}))}</span>${p.priority?`<span>${esc(T("priority {n}", {n: p.priority}))}</span>`:""}</div>
+    <div class="bar"><i style="width:${p.progress}%"></i></div>
+    <p class="collab" style="-webkit-line-clamp:unset">👥 ${esc(p.collab||"solo")}</p>
+    ${sec("goal")}${sec("state")}${sec("steps")}${sec("blockers")}
+    <h3>${esc(T("Timeline ({n})", {n: p.timeline.length}))}</h3><ul class="vt">${tl||`<li class="empty">${T("empty")}</li>`}</ul>
+    <p class="meta" style="color:var(--text-tertiary);font-size:12px">projects/${esc(p.id)}/PROJECT.md</p>`;
+  $("#closeP").onclick = closeP;
+  $("#panel").classList.add("open"); $("#panel").setAttribute("aria-hidden","false");
+}
+function closeP(){ $("#panel").classList.remove("open"); $("#panel").setAttribute("aria-hidden","true"); }
+document.addEventListener("keydown", e => { if(e.key==="Escape") closeP(); });
+
+/* ── Reports ── */
+function crs(){
+  $("#crs").innerHTML = DATA.reports.length ? DATA.reports.map((c,i)=>`<details class="cr" ${i===0?"open":""}><summary>${new Date(c.date).toLocaleDateString(LOC,{weekday:"long",day:"numeric",month:"long"})}</summary><div class="md">${md(c.md)}</div></details>`).join("")
+    : `<p class="empty">${T("Reports will appear here after your next work sessions.")}</p>`;
+}
+
+/* ── theme ── */
+$("#theme").onclick = () => {
+  const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme==="dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  r.dataset.theme = dark ? "light" : "dark"; try{ localStorage.setItem("pm-theme", r.dataset.theme); }catch(e){}
+};
+try{ const t = localStorage.getItem("pm-theme"); if(t) document.documentElement.dataset.theme = t; }catch(e){}
+
+$("#gen").textContent = T("{n} projects · generated {d}", {n: DATA.projects.length, d: DATA.generated});
+kpis(); prio(); ranges(); timeline(); cards(); crs();
+addEventListener("resize", () => timeline());
+</script>
+</body>
+</html>

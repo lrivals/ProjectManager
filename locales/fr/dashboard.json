@@ -1,0 +1,22 @@
+{
+ "events over 7 days": "événements sur 7 jours",
+ "active without activity for 3 weeks": "actifs sans activité depuis 3 sem.",
+ "session(s) running": "session(s) en cours",
+ "Define the next step": "Définir la prochaine étape",
+ "The first weekly review is generated on Monday morning (or with <code>pm weekly</code>).": "Le premier bilan hebdo sera généré lundi matin (ou avec <code>pm weekly</code>).",
+ "Timeline of the projects": "Frise chronologique des projets",
+ "Active": "Actifs",
+ "Paused": "En pause",
+ "no step defined": "pas d'étape définie",
+ "since {d}": "depuis {d}",
+ "last activity {d}": "dernière activité {d}",
+ "priority {n}": "priorité {n}",
+ "Timeline ({n})": "Frise ({n})",
+ "empty": "vide",
+ "Reports will appear here after your next work sessions.": "Les CR apparaîtront ici après tes prochaines sessions de travail.",
+ "{n} projects · generated {d}": "{n} projets · généré le {d}",
+ "Computed priorities": "Priorités calculées",
+ "Review of the week": "Bilan de la semaine",
+ "Report": "CR",
+ "Toggle light/dark": "Basculer clair/sombre"
+}
