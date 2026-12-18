@@ -14,7 +14,24 @@ import unicodedata
 from pathlib import Path
 
 CODE = Path(__file__).resolve().parent
-HOME = Path(os.environ.get("PM_HOME") or Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "projectmanager").expanduser()
+# Where the data lives: $PM_HOME, else the one-line pointer file written by `pm init --home`, else the XDG default.
+POINTER = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "projectmanager" / "home"
+
+
+def _home():
+    if os.environ.get("PM_HOME"):
+        return Path(os.environ["PM_HOME"]).expanduser()
+    try:
+        return Path(POINTER.read_text(encoding="utf-8").strip()).expanduser()
+    except OSError:
+        return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share").expanduser() / "projectmanager"
+
+
+HOME = _home()
+# Hooks, cron and agents must name the data folder only when nothing else would find it again.
+HOME_NEEDS_ENV = bool(os.environ.get("PM_HOME")) and not (POINTER.exists() and POINTER.read_text(encoding="utf-8").strip()
+                                                           and Path(POINTER.read_text(encoding="utf-8").strip()).expanduser()
+                                                           .resolve() == HOME.resolve())
 CONFIG_PATH = HOME / "config.json"
 LANGUAGES = {"en": "English", "fr": "French"}
 

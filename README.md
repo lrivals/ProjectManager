@@ -50,8 +50,8 @@ pm ui                       # the interface, in your browser
 - `pm init --ai` drafts each new card from the project's README and git history (one AI call per project).
 - `pm init --yes --root ~/code` adds every repository under `~/code` without asking.
 - `install` backs up `~/.claude/settings.json` to `settings.json.bak-pm` first. You can run it again safely.
-- Your data lives in `~/.local/share/projectmanager` (override with `PM_HOME`). The code folder holds no personal data,
-  so you can `git pull` updates at any time.
+- Your data lives in `~/.local/share/projectmanager`. To keep it elsewhere, run `pm init --home ~/somewhere` first (or
+  set `PM_HOME`). The code folder holds no personal data, so you can `git pull` updates at any time.
 
 ## Daily use
 
@@ -215,6 +215,10 @@ Everything stays on your computer, except what you send to Anthropic through Cla
 files the agents read) and, if you enable it, to Telegram. Agents launched by the explorer and the brief writer are
 read-only and locked inside the project folder; they never open other projects' cards. Session transcripts are only
 summarized into the project whose files were written.
+
+**Working on a public fork?** `python3 tools/privacy_check.py --init` builds a list of your private words (project
+names, people, your name, your home folder) in your data folder, and `--install` adds local git hooks that refuse any
+commit or push containing one of them.
 
 ## Tests
 

@@ -63,7 +63,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pm_tracking
-from pm_i18n import CODE, CONFIG_PATH, HOME, LANGUAGES, canon, catalog, lang, t, template, word
+from pm_i18n import CODE, CONFIG_PATH, HOME, HOME_NEEDS_ENV, LANGUAGES, POINTER, canon, catalog, lang, t, template, word
 
 PROJ = HOME / "projects"
 STATE = HOME / "state"
@@ -142,7 +142,7 @@ def user():
 
 def pm_cmd():
     """The shell command that runs pm, as hooks, cron and instructions must write it."""
-    env = f"PM_HOME={shlex.quote(str(HOME))} " if os.environ.get("PM_HOME") else ""
+    env = f"PM_HOME={shlex.quote(str(HOME))} " if HOME_NEEDS_ENV else ""
     return f"{env}python3 {shlex.quote(str(CODE / 'pm.py'))}"
 
 
@@ -1598,7 +1598,13 @@ def init(a):
     ap.add_argument("--yes", action="store_true", help="add every repository found, without asking")
     ap.add_argument("--ai", action="store_true", help="draft each new card with the AI (one call per project)")
     ap.add_argument("--depth", type=int, default=3)
+    ap.add_argument("--home", help="remember this data folder (~/.config/projectmanager/home); restart pm afterwards")
     o = ap.parse_args(a)
+    if o.home:
+        POINTER.parent.mkdir(parents=True, exist_ok=True)
+        POINTER.write_text(str(Path(o.home).expanduser().resolve()) + "\n", encoding="utf-8")
+        print(t("Data folder remembered: {home}. Run `pm init` again to go on.", home=POINTER.read_text().strip()))
+        return
     ask = sys.stdin.isatty() and not o.yes
     ensure_dirs()
     conf = jload(CONFIG_PATH, {}) if CONFIG_PATH.exists() else {}

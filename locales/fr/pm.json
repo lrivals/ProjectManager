@@ -82,5 +82,6 @@
  "{exe} is not an executable program. Find the real path with: type claude": "{exe} n'est pas un programme exécutable. Cherche le vrai chemin avec : type claude",
  "AI OK ({n} tokens)": "IA OK ({n} tokens)",
  "AI unreachable: {err}": "IA injoignable : {err}",
- "Unknown command: {cmd}. `pm help`.": "Commande inconnue : {cmd}. `pm help`."
+ "Unknown command: {cmd}. `pm help`.": "Commande inconnue : {cmd}. `pm help`.",
+ "Data folder remembered: {home}. Run `pm init` again to go on.": "Dossier des données mémorisé : {home}. Relance `pm init` pour continuer."
 }
