@@ -122,7 +122,7 @@ class Migration:
         self.rewrite(f"{s}/sessions.json", lambda d: {p: {("manual" if k == "manuel" else k): v for k, v in ss.items()}
                                                       for p, ss in d.items()})
         self.rewrite(f"{s}/auto.json", convert)
-        self.rewrite(f"{s}/telegram.json", convert)
+        self.rewrite(f"{s}/telegram.json", lambda d: {("stopped" if k == "stop" else k): v for k, v in convert(d).items()})
         self.rewrite(f"{s}/telegram-state.json",          # buttons and message links of the old bot are dropped
                      lambda d: {"offset": d.get("offset", 0), "actions": {}, "messages": {}, "runs": None, "explore": {},
                                 "morning": d.get("matin", d.get("morning", ""))})
