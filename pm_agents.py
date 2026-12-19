@@ -86,6 +86,7 @@ Limits
 projects, sometimes confidential. Do not delete data, send nothing outside (push, publication, mail).
 - No commit, unless the mission or the project's rules ask for it.
 - Do not launch another orchestrator with `pm agent`.
+- A heavy computation (training, benchmark, sweep: more than ~10 minutes or more than 4 threads) is never run directly: queue it with `{pm} job add -p {id} --cpus N --ram GB --hours H -- <command>`, so that projects do not fight over the machine. Do not wait for it: give the job's identifier in your final message. It may need {user}'s approval first.
 - If a decision of {user} is needed, move on with what does not depend on it, then stop and ask the question. An \
 answer will come and your session will resume.
 

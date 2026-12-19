@@ -279,6 +279,26 @@ dialog.drawer[open] { animation: tiroir 260ms var(--ease-out); } @keyframes tiro
 #toast { position: fixed; left: 50%; bottom: 22px; translate: -50% 0; z-index: 80; display: grid; gap: 8px; justify-items: center; } #toast > * { padding: 10px 16px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--panel); box-shadow: var(--shadow); animation: entre 240ms var(--ease-out); } #toast .bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 50%, var(--line)); background: var(--bad-bg); }
 #hors { position: sticky; top: 56px; z-index: 19; padding: 8px 20px; background: var(--bad-bg); color: var(--bad); text-align: center; font-size: 13px; }
 
+/* ---- Machine ---- */
+.jauges { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; margin-bottom: 34px; }
+.jauge { padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.jauge b { display: block; margin-top: 4px; font: 600 22px/1.2 var(--serif); } .jauge b small { font: 400 13px var(--sans); color: var(--muted); }
+.jauge .bar { position: relative; height: 6px; margin: 10px 0 8px; border-radius: 3px; } .jauge p { font-size: 12.5px; color: var(--muted); }
+.bar u { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--warn); }
+.usage { display: grid; grid-template-columns: minmax(0, 220px) minmax(80px, 1fr) 70px 80px minmax(0, 200px); align-items: center; gap: 4px 14px; padding: 9px 14px; font-size: 13px; }
+.usage + .usage { border-top: 1px solid var(--line); } .usage b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .usage .num { text-align: right; }
+.gantt { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden; margin-bottom: 34px; }
+.gr { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); border-top: 1px solid var(--line); } .gr:first-child { border-top: 0; }
+.gr > div:first-child { padding: 10px 14px; border-right: 1px solid var(--line); min-width: 0; }
+.gr code { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px var(--mono); color: var(--muted); }
+.gr .a { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.gp { position: relative; min-height: 34px; margin: 0 14px; } .gp .g { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
+.gp .n { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--muted); }
+.gp .s { position: absolute; top: 50%; height: 12px; margin-top: -6px; border-radius: 4px; background: var(--line-2); min-width: 4px; }
+.gp .s.run { background: var(--ok); } .gp .s.colab { background: none; border: 1px dashed var(--muted); } .gp .s.open { border-radius: 4px 0 0 4px; mask-image: linear-gradient(90deg, #000 70%, transparent); }
+.gp span.h { position: absolute; top: 8px; padding-left: 5px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+pre.log { max-height: 60vh; overflow: auto; padding: 12px 14px; border-radius: 8px; background: var(--bg); font: 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 900px) { .usage { grid-template-columns: minmax(0, 1fr) 60px 70px; } .usage .bar, .usage .top { display: none; } .gr { grid-template-columns: minmax(0, 1fr); } .gr > div:first-child { border-right: 0; } }
 @media (max-width: 1000px) { .cols { grid-template-columns: minmax(0, 1fr); gap: 0; } .auj { grid-template-columns: minmax(0, 1fr); gap: 0; } .ag { grid-template-columns: minmax(0, 1fr); } .ag aside { position: static; max-height: 260px; } }
 @media (max-width: 720px) {
   header { flex-wrap: wrap; height: auto; gap: 4px 12px; padding: 10px 16px 0; } .hright { margin-left: auto; } nav { order: 3; flex-basis: 100%; height: 42px; } nav a { padding: 0 10px; } #bPal kbd, #bPal span, #bLancer span { display: none; } #bPal, #bLancer { width: 34px; padding: 0; }
@@ -426,12 +446,12 @@ let vus = mem.get("vus", {});
 const nonVu = r => !actif(r) && !vus[`${r.id}:${r.turns}:${r.status}`];
 
 /* ───────── routing ───────── */
-const VUES = [["aujourdhui", T("Today"), "#/"], ["projets", T("Projects"), "#/projets"], ["frise", T("Timeline"), "#/frise"], ["agents", T("Agents"), "#/agents"], ["journal", T("Journal"), "#/journal"]];
+const VUES = [["aujourdhui", T("Today"), "#/"], ["projets", T("Projects"), "#/projets"], ["frise", T("Timeline"), "#/frise"], ["agents", T("Agents"), "#/agents"], ["machine", T("Machine"), "#/machine"], ["journal", T("Journal"), "#/journal"]];
 function route() { const [v, a] = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent); return { v: v || "aujourdhui", a }; }
 let vuNav = "";
 function barre() {
-  const v = route().v === "projet" ? "projets" : route().v, q = S.runs.filter(aToi).length, n = S.runs.filter(r => r.status === "running").length, t = AUJ("for_you").length;
-  $("#nav").innerHTML = VUES.map(([k, l, h]) => `<a href="${h}" data-k="${k}" ${k === v ? 'aria-current="page"' : ""}>${l}${k === "aujourdhui" && t ? `<span class="badge warn" title="${esc(T("{n} waiting for you", { n: t }))}">${t}</span>` : k === "agents" && q ? `<span class="badge warn" title="${esc(T("{n} waiting for your answer", { n: q }))}">${q}</span>` : k === "agents" && n ? `<span class="badge" title="${esc(T("{n} running", { n }))}">${n}</span>` : ""}</a>`).join("");
+  const v = route().v === "projet" ? "projets" : route().v, q = S.runs.filter(aToi).length, n = S.runs.filter(r => r.status === "running").length, t = AUJ("for_you").length, nj = (S.jobs || []).filter(j => j.status === "running").length;
+  $("#nav").innerHTML = VUES.map(([k, l, h]) => `<a href="${h}" data-k="${k}" ${k === v ? 'aria-current="page"' : ""}>${l}${k === "aujourdhui" && t ? `<span class="badge warn" title="${esc(T("{n} waiting for you", { n: t }))}">${t}</span>` : k === "agents" && q ? `<span class="badge warn" title="${esc(T("{n} waiting for your answer", { n: q }))}">${q}</span>` : k === "agents" && n ? `<span class="badge" title="${esc(T("{n} running", { n }))}">${n}</span>` : k === "machine" && nj ? `<span class="badge" title="${esc(T("{n} job(s) running", { n: nj }))}">${nj}</span>` : ""}</a>`).join("");
   const a = $("#nav [aria-current]"), i = $("nav .ind"); if (a) { i.style.width = a.offsetWidth + "px"; i.style.transform = `translateX(${a.offsetLeft}px)`; if (a.dataset.k !== vuNav) { const n = $("nav"); n.scrollLeft = a.offsetLeft - 40; vuNav = a.dataset.k; } }
   document.title = (q ? `(${q}) ` : "") + (route().v === "projet" && proj(route().a) ? proj(route().a).name : "ProjectManager");
 }
@@ -442,7 +462,7 @@ function afficher(neuf = true) {
   const plis = [...m.querySelectorAll("details[id][open]")].map(d => d.id);
   barre(); bulles = []; rendreLot();
   if (v === "agents" && !neuf && majAgents(a)) return;
-  ({ aujourdhui: vAujourdhui, projets: vProjets, frise: vFrise, projet: vProjet, agents: vAgents, journal: vJournal }[v] || vAujourdhui)(m, a);
+  ({ aujourdhui: vAujourdhui, projets: vProjets, frise: vFrise, projet: vProjet, agents: vAgents, machine: vMachine, journal: vJournal }[v] || vAujourdhui)(m, a);
   m.querySelectorAll("[data-b]").forEach(e => { if (BR[e.dataset.b] !== undefined) e.value = BR[e.dataset.b]; });
   if (!neuf) plis.forEach(i => { const d = document.getElementById(i); if (d) d.open = true; });
   if (id && !neuf) { let e = document.getElementById(id); if (bl && !visible(e)) e = suivant(pres, id, bl); if (e) { e.focus({ preventScroll: true }); if (sel && e.type !== "number" && e.setSelectionRange) try { e.setSelectionRange(...sel); } catch {} } }
@@ -488,6 +508,7 @@ function item(x, ici) {
       <form class="ligne" data-f="trancher" ${d({ i: x.id, k: x.key })}><input id="de-${h}" data-b="d:${esc(x.key)}" placeholder="${esc(x.options?.length ? T("Or another answer") : T("Your decision"))}" aria-label="${esc(T("Other answer: {t}", { t: x.title }))}" maxlength="300"><button class="btn sm" id="dv-${h}">${T("Decide")}</button></form>${plis(T("Source"), source(x.source))}`;
   } else if (x.kind === "step") { g = coche("cocher", { e: x.raw, f: 1, ok: T("Step done") }); tags = tailleTag(x.size) + pourTag(x.due); a = `<button type="button" class="btn sm" id="cau-${h}" data-act="causer" data-v="${esc(x.key)}" aria-expanded="${N.cause.has(x.key)}" aria-describedby="t-${h}">${T("Decide…")}</button>` + bDocs(h, x.project, { e: x.raw, t: T("Understand") }) + (ici ? "" : va("#/projet/" + x.project, T("Open")));
     c = (x.detail ? `<p class="dit">${enLigne(x.detail)}</p>` : "") + (N.cause.has(x.key) ? `<form class="ligne" data-f="decider" ${d({ e: x.raw, k: x.key })}><input id="ca-${h}" data-b="a:${esc(x.key)}" placeholder="${esc(T("Your decision: it is recorded and the step ticked"))}" aria-label="${esc(T("Decision: {t}", { t: x.title }))}" maxlength="500"><button class="btn sm act" id="cv-${h}">${T("Decide")}</button></form>` : ""); }
+  else if (x.kind === "job") { g = ico("play"); quoi = T("Job asked by an agent"); a = b("jobok", T("Approve"), { j: x.job }) + b("jobstop", T("Refuse"), { j: x.job }, "nu") + va("#/machine", T("Machine")); c = `<p class="dit"><code>${esc(x.title)}</code></p>${x.detail ? `<p class="dit">${esc(x.detail)}</p>` : ""}`; t = esc(T("Run a heavy job?")); }
   else if (x.kind === "followup") { g = coche("suite", { r: x.run, i: x.i, f: 1 }); quoi = T("Left by an agent"); a = va("#/agents/" + x.run, T("See the agent")); }
   else if (x.kind === "pr") { g = ico("pr"); quoi = x.repo ? esc(T("PR to merge in {repo}", { repo: x.repo })) : T("PR to merge"); t = x.number && !String(x.title).includes(x.number) ? `PR ${esc(x.number)}: ${t}` : t; tags = ciTag(x.ci); a = https(x.url) ? `<a class="btn sm" id="pr-${h}" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" aria-describedby="t-${h}">${T("See the PR")}</a>` : ""; }
   else if (x.kind === "correction") {
@@ -511,6 +532,7 @@ function item(x, ici) {
   return `<div class="it ${cls}">${g}<div>${cls ? `<label class="t" id="t-${h}" tabindex="-1" for="se-${h}">${t}</label>` : `<span class="t" id="t-${h}" tabindex="-1">${t}</span>`}<div class="mt">${quoi ? `<span>${quoi}</span>` : ""}${p}${tags}${oc}</div></div><div class="c">${c}</div><div class="a">${a}</div></div>`;
 }
 function enCours(x) {
+  if (x.kind === "job") return enCoursJob(x);
   const r = x.kind === "run" && S.runs.find(y => y.id === x.run), file = x.status === "queued", u = x.kind === "run" ? "#/agents/" + x.run : "#/projet/" + x.project, h = hk(x.kind + (x.run || x.project) + (x.start || ""));
   const s = x.end ? etat(r) : file ? (r ? enFile(r) : ETAT.queued) : ETAT.running, ret = file && r && retenu(r), quoi = x.kind === "session" ? T("Claude Code session open") : x.kind === "explore" ? T("Exploring the project") : x.kind === "brief" ? T("Explaining the decisions") : enLigne(sansRep(x.title || intitule(r || { steps: [] })));
   return `<div class="it l"><span class="dot ${s[1]}" title="${esc(s[0])}"></span><div><a class="t" id="ru-${h}" href="${u}">${esc(x.name)}</a><div class="mt"><span>${quoi}</span></div><div class="mt">${x.end || file ? `<span class="tag ${s[1]}">${s[0]}</span>${ret ? `<span>${esc(T("the previous one: {s}", { s: etat(ret)[0].toLowerCase() }))}</span>` : ""}` : x.start ? `<span class="num" data-depuis="${x.start}"></span>` : ""}</div></div><div class="a">${ret ? `<button type="button" class="btn sm" id="pa-${h}" data-act="partir" data-r="${esc(x.run)}">${T("Launch anyway")}</button>` : ""}${x.kind === "run" && !x.end ? `<button type="button" class="btn ico sm nu" id="st-${h}" data-act="arreter" data-r="${esc(x.run)}" title="${esc(file ? T("Remove from the queue") : T("Stop"))}" aria-label="${esc((file ? T("Remove from the queue") : T("Stop")) + ": " + x.name)}">${ico("stop")}</button>` : ""}</div></div>`;
@@ -519,10 +541,17 @@ function bloc(k, titre, X, rendu, vide, tete = "") {
   const tout = N.plus.has(k), nb = X.filter(x => !x.end).length, V = tout ? X : X.filter((x, i) => i < VISIBLES || tenu(x)), r = X.length - V.length;
   return `<section class="bloc" id="b-${k}" aria-labelledby="h-${k}"><h2 id="h-${k}" tabindex="-1">${titre}${nb ? `<span class="badge ${k === "for_you" ? "warn" : ""}">${nb}</span>` : ""}</h2>${tete}${X.length ? `<ul class="its">${V.map((x, i) => `<li>${rendu(x, V[i - 1])}</li>`).join("")}</ul>` : vide}${r || (tout && X.length > VISIBLES) ? `<button type="button" class="btn sm nu" id="plus-${k}" data-act="plus" data-v="${k}" aria-expanded="${tout}">${r ? (r > 1 ? T("See the {n} others", { n: r }) : T("See the other one")) : T("Collapse")}</button>` : ""}</section>`;
 }
+const JETAT = { approval: [T("Waiting for your approval"), "warn"], queued: [T("Queued"), ""], running: [T("Running"), "live"], done: [T("Finished"), "ok"], failed: [T("Failed"), "bad"], stopped: [T("Stopped"), ""], interrupted: [T("Interrupted"), "bad"] };
+const jetat = j => JETAT[j.status] || [j.status, ""], jvu = j => `job:${j.id}:${j.status}`, jvif = j => ["approval", "queued", "running"].includes(j.status);
+function enCoursJob(x) {
+  const j = (S.jobs || []).find(y => y.id === x.job) || x, s = jetat(j), h = hk("job" + x.job);
+  return `<div class="it l"><span class="dot ${s[1]}" title="${esc(s[0])}"></span><div><a class="t" id="jo-${h}" href="#/machine">${esc(x.name)}</a><div class="mt"><code>${esc((j.cmd || x.title || "").slice(0, 90))}</code></div><div class="mt">${j.status === "running" && j.start ? `<span class="num" data-depuis="${j.start}"></span>` : `<span class="tag ${s[1]}">${s[0]}</span>`}${j.status === "queued" && j.why ? `<span>${esc(j.why)}</span>` : ""}</div></div><div class="a">${jvif(j) ? `<button type="button" class="btn ico sm nu" id="js-${h}" data-act="jobstop" data-j="${esc(x.job)}" title="${esc(j.status === "running" ? T("Stop") : T("Remove from the queue"))}" aria-label="${esc((j.status === "running" ? T("Stop") : T("Remove from the queue")) + ": " + x.name)}">${ico("stop")}</button>` : ""}</div></div>`;
+}
 const aExplorer = () => S.projects.filter(p => p.status === "active" && p.folders.length && p.explore?.state !== "running");
 function vAujourdhui(m) {
   const toi = AUJ("for_you"), pret = AUJ("ready"), att = AUJ("waiting").flatMap(g => (g.items || []).map(x => ({ ...x, cause: g.cause }))), lim = Date.now() / 1000 - 7 * 86400;
-  const finis = S.runs.filter(r => nonVu(r) && !aToi(r) && r.end > lim).map(r => ({ kind: "run", run: r.id, project: r.project, name: r.name, title: intitule(r), start: r.start, end: r.end })), cours = [...AUJ("running"), ...finis];
+  const finis = S.runs.filter(r => nonVu(r) && !aToi(r) && r.end > lim).map(r => ({ kind: "run", run: r.id, project: r.project, name: r.name, title: intitule(r), start: r.start, end: r.end }));
+  const jfinis = (S.jobs || []).filter(j => !jvif(j) && j.end > lim && !vus[jvu(j)]).map(j => ({ kind: "job", job: j.id, project: j.project, name: j.name, title: j.cmd, end: j.end })), cours = [...AUJ("running"), ...finis, ...jfinis];
   const rates = S.projects.filter(p => p.explore?.state === "failed" && p.explore.end > lim).map(p => ({ key: "x:" + p.id, kind: "explore", project: p.id, name: p.name, title: T("The exploration failed"), detail: p.explore.message })), ver = [...rates, ...AUJ("check")];
   const n = aExplorer().length, ex = S.projects.filter(p => p.explore?.state === "running").length, nf = AUJ("running").length, rien = !toi.length && !pret.length && !ver.length;
   const bEx = c => `<button type="button" class="btn ${c}" id="explorer${c}" data-act="confirmer" aria-expanded="${N.conf}" ${n ? "" : "disabled"}>${ico("loupe")}${T("Explore the active projects")}</button>`;
@@ -533,10 +562,47 @@ function vAujourdhui(m) {
     <div class="auj"><div>${!S.today ? "" : rien ? `<div class="vide" style="margin-bottom:34px"><p><b style="color:var(--ink)">${T("Everything is handled.")}</b><br>${T("Nothing is waiting for you, nothing is ready to launch. An exploration can propose what comes next.")}</p>${bEx("act")}</div>` : bloc("for_you", T("For you"), toi, x => item(x), `<p class="vide">${T("Nothing is waiting for you.")}</p>`)
       + bloc("ready", T("Ready to launch"), pret, x => item(x), `<p class="vide">${ver.some(x => x.kind === "triage") ? T("No step ready. Sort those of the “To check” block to hand some to agents.") : T("No step ready. An exploration can propose some.")}</p>`)}
       ${ver.length ? bloc("check", T("To check"), ver, x => item(x)) : ""}</div>
-    <aside aria-label="${esc(T("Agents, waiting"))}">${bloc("cours", T("Agents"), cours, enCours, `<p class="muted small">${T("No agent at work.")}</p>`)}
+    <aside aria-label="${esc(T("Agents, waiting"))}">${bloc("cours", (S.jobs || []).some(jvif) || jfinis.length ? T("Agents and jobs") : T("Agents"), cours, enCours, `<p class="muted small">${T("No agent at work.")}</p>`)}
       ${att.length ? bloc("waiting", T("Waiting"), att, (x, av) => `${av?.cause === x.cause ? "" : `<p class="cause">${T("Waiting for <b>{c}</b>", { c: esc(x.cause) })}</p>`}<div class="it l">${'<span class="dot"></span>'}<div><span class="t" id="t-${hk(x.key)}" tabindex="-1">${enLigne(x.title)}</span><div class="mt"><a id="pj-${hk(x.key)}" href="#/projet/${esc(x.project)}">${esc(x.name)}</a></div></div><div class="a"><button type="button" class="btn sm nu" id="db-${hk(x.key)}" data-act="qui" data-v="" data-p="${esc(x.project)}" data-e="${esc(x.raw)}" aria-describedby="t-${hk(x.key)}">${T("Unblocked")}</button></div></div>`) : ""}
       </aside></div>`;
 }
+
+/* ───────── Machine ───────── */
+let MC = null, mcEnRoute = false;
+const Go = b => `${(b / 1073741824).toLocaleString(LOC, { maximumFractionDigits: 1 })} ${T("GB")}`, pc = v => `${Math.round(v * 100)} %`;
+const ressources = j => j.kind === "colab" ? "Colab" : [T("{n} threads", { n: j.cpus }), `${j.ram} ${T("GB")}`, j.gpu ? "GPU" : ""].filter(Boolean).join(", ");
+async function majMachine() {
+  if (mcEnRoute) return; mcEnRoute = true;
+  try { MC = await appel("machine"); } catch (e) { dire(e.message, true); } finally { mcEnRoute = false; }
+  if (route().v === "machine" && !fragile()) { const y = scrollY; vMachine($("#vue")); scrollTo(0, y); ticks(); }
+}
+function vMachine(m) {
+  if (!MC) { m.innerHTML = `<div class="titre"><h1>${T("Machine")}</h1></div><p class="muted">${T("Measuring…")}</p>`; majMachine(); return; }
+  const x = MC.machine, g = x.gpu, lim = Math.floor(x.share * x.threads), J = MC.jobs, vifs = J.filter(jvif), finis = J.filter(j => !jvif(j)).slice(0, 12);
+  finis.forEach(j => { vus[jvu(j)] = 1; }); mem.set("vus", vus);
+  const tuile = (k, val, sub, barre, p) => `<div class="jauge"><span class="k">${k}</span><b>${val}${sub ? ` <small>${sub}</small>` : ""}</b>${barre ?? ""}<p>${p}</p></div>`;
+  const bar = (v, mark) => `<div class="bar"><i style="width:${Math.min(100, v * 100)}%"></i>${mark !== undefined ? `<u style="left:${mark * 100}%" title="${esc(T("Ceiling of the jobs"))}"></u>` : ""}</div>`;
+  const usedRam = 1 - x.ram_free / x.ram_total;
+  const gpuT = !g ? tuile(T("GPU"), T("none"), "", "", T("No NVIDIA card found.")) : g.usable ? tuile(T("GPU"), pc(g.load || 0), esc(g.name), bar(g.mem_used / g.mem_total), T("{u} of {t} of video memory", { u: Go(g.mem_used), t: Go(g.mem_total) })) : tuile(T("GPU"), T("unusable"), "", "", esc(T("{name}: no NVIDIA driver (driver: {d}). Jobs with --gpu are refused until it is installed.", { name: g.name, d: g.driver })));
+  const fen = [Date.now() / 1000 - 3600], fin = Math.max(Date.now() / 1000 + 6 * 3600, ...vifs.map(j => j.forecast?.end || j.forecast?.start || 0).filter(Boolean)) + 1800, deb = fen[0], X = t => Math.max(0, Math.min(100, (t - deb) / (fin - deb) * 100));
+  const pas = fin - deb > 3 * 86400 ? 86400 : fin - deb > 86400 ? 6 * 3600 : fin - deb > 12 * 3600 ? 3 * 3600 : 3600, heures = []; for (let t = Math.ceil(deb / pas) * pas; t < fin; t += pas) heures.push(t);
+  const ligne = j => {
+    const s = jetat(j), f = j.forecast || {}, a = f.start, e = f.end, h = hk("mj" + j.id), b = (act, l, c = "") => `<button type="button" class="btn sm ${c}" id="${act}-${h}" data-act="${act}" data-j="${esc(j.id)}">${l}</button>`;
+    const quand = j.status === "running" ? T("since {h}", { h: quandT(j.start) }) + (e ? T(", end around {h}", { h: quandT(e) }) : T(", end unknown")) : j.status === "approval" ? T("waiting for your approval") : a ? T("start around {h}", { h: quandT(a) }) + (e ? T(", end around {h}", { h: quandT(e) }) : "") : T("start unknown: a job before it has no estimated duration");
+    const seg = a ? `<span class="s ${j.status === "running" ? "run" : ""} ${j.kind === "colab" ? "colab" : ""} ${e ? "" : "open"}" style="left:${X(a)}%;width:${Math.max(0.6, (e ? X(e) : 100) - X(a))}%" title="${esc(quand)}"></span>` : "";
+    return `<div class="gr"><div><a class="t" href="#/projet/${esc(j.project)}">${esc(j.name)}</a> <span class="tag ${s[1]}">${s[0]}</span>${j.first ? ` <span class="tag">${T("first")}</span>` : ""}<code title="${esc(j.cmd)}">${esc(j.cmd)}</code><div class="mt"><span>${esc(ressources(j))}</span>${j.hours ? `<span>~${j.hours} h</span>` : ""}<span>${esc(quand)}</span>${j.by ? `<span>${T("asked by an agent")}</span>` : ""}</div>${j.status === "queued" && j.why ? `<p class="small muted">${esc(j.why)}</p>` : ""}<div class="a">${j.status === "approval" ? b("jobok", T("Approve"), "act") : ""}${j.status === "queued" && !j.first ? b("jobfirst", T("Put first")) : ""}${j.kind === "colab" && j.status === "running" ? b("jobdone", T("Finished")) : ""}${j.kind === "local" && j.status !== "approval" ? b("joblog", T("Log")) : ""}${b("jobstop", j.status === "running" ? T("Stop") : j.status === "approval" ? T("Refuse") : T("Remove"), "nu")}</div></div><div class="gp">${heures.map(t => `<span class="g" style="left:${X(t)}%"></span>`).join("")}<span class="n" style="left:${X(Date.now() / 1000)}%"></span>${seg}</div></div>`;
+  };
+  const axe = `<div class="gr axe"><div class="small muted">${T("Queue and forecast")}</div><div class="gp">${heures.map(t => `<span class="h" style="left:${X(t)}%">${quandT(t)}</span>`).join("")}</div></div>`;
+  m.innerHTML = `<div class="titre"><div><h1>${T("Machine")}</h1><p class="muted">${esc(T("{why}. Jobs may take {s} of the machine: {n} threads and {r}.", { why: x.why.charAt(0).toUpperCase() + x.why.slice(1), s: pc(x.share), n: lim, r: Go(x.share * x.ram_total) }))}</p></div></div>
+    ${x.limits ? "" : `<p class="alerte" style="margin-bottom:20px">${T("No systemd user session: jobs run under <b>nice</b> only, their limits are not enforced.")}</p>`}
+    <div class="jauges">${tuile(T("Processor"), pc(x.load), T("{n} threads", { n: x.threads }), bar(x.load, x.share), esc(T("Jobs: {n} threads reserved out of {m}. Load {l}.", { n: x.jobs_cpus, m: lim, l: x.loadavg.map(v => v.toFixed(1)).join(" ") })))}
+      ${tuile(T("Memory"), Go(x.ram_total - x.ram_free), T("of {t}", { t: Go(x.ram_total) }), bar(usedRam, x.share), esc(T("Jobs: {r} reserved.", { r: Go(x.jobs_ram * 1073741824) })) + (x.swap_used > 268435456 ? " " + esc(T("Swap used: {s}.", { s: Go(x.swap_used) })) : ""))}
+      ${gpuT}${tuile(T("Disk"), Go(x.disk_free), T("free"), bar(1 - x.disk_free / x.disk_total), esc(T("out of {t}", { t: Go(x.disk_total) })))}</div>
+    <section class="bloc"><h2>${T("Use per project")}<small>${T("processes attached by their folder or their command line")}</small></h2>${x.projects.length ? `<div class="its">${x.projects.map(p => `<div class="usage"><b>${p.project ? `<a href="#/projet/${esc(p.project)}">${esc(p.name)}</a>` : `<span class="muted">${esc(p.name)}</span>`}</b><div class="bar"><i style="width:${Math.min(100, p.cpu / x.threads * 100)}%"></i></div><span class="num">${p.cpu.toFixed(1)} ${T("thr.")}</span><span class="num">${Go(p.rss)}</span><span class="small muted top">${esc(p.top.map(c => c[0]).join(", "))}</span></div>`).join("")}</div>` : `<p class="vide">${T("Nothing noticeable is running.")}</p>`}</section>
+    <section class="bloc"><h2>${T("Jobs")}${vifs.length ? `<span class="badge">${vifs.length}</span>` : ""}</h2>${vifs.length ? `<div class="gantt">${axe}${vifs.map(ligne).join("")}</div>` : `<div class="vide" style="margin-bottom:34px"><p>${T("No job queued. A heavy computation (training, benchmark) goes in the queue with <code>pm job add</code>: it starts as soon as it fits, in the order of the projects' priorities, within the limits it declared. Agents do the same.")}</p><pre class="log" style="text-align:left;margin-top:14px">pm job add -p &lt;project&gt; --cpus 8 --ram 12 --hours 3 -- python train.py</pre></div>`}</section>
+    ${finis.length ? `<section class="bloc"><h2>${T("Finished")}</h2><ul class="its">${finis.map(j => { const s = jetat(j), h = hk("mf" + j.id); return `<li><div class="it l"><span class="dot ${s[1]}" title="${esc(s[0])}"></span><div><a class="t" href="#/projet/${esc(j.project)}">${esc(j.name)}</a><div class="mt"><code>${esc(j.cmd.slice(0, 120))}</code></div><div class="mt"><span class="tag ${s[1]}">${s[0]}</span><span>${quandT(j.end || j.created)}</span>${j.start && j.end ? `<span>${duree(j.end - j.start)}</span>` : ""}${j.message ? `<span>${esc(j.message)}</span>` : ""}</div></div><div class="a">${j.kind === "local" && j.start ? `<button type="button" class="btn sm" id="joblog-${h}" data-act="joblog" data-j="${esc(j.id)}">${T("Log")}</button>` : ""}<button type="button" class="btn sm nu" id="jobretry-${h}" data-act="jobretry" data-j="${esc(j.id)}">${T("Run again")}</button></div></div></li>`; }).join("")}</ul></section>` : ""}`;
+}
+const quandT = t => quand(t);
 
 /* Batch launch. The bar lives outside #vue: a refresh touches neither the settings nor the focus. */
 const choisis = () => AUJ("ready").filter(x => N.sel.has(x.key));
@@ -910,6 +976,17 @@ const ACT = {
   alasuite() { const r = S.runs.find(x => x.id === A.id) || A.run; tiroir(r.project, null, r); },
   async partir(d) { const r = await faire("go", { run: d.r || A.id }); if (r) dire(r.queued ? T("It will leave as soon as a place frees up.") : T("Agent launched.")); if (!d.r) await suivre(); },
   lmode(d) { L.mode = d.v; rendreTiroir(); $(`#tiroir [data-v="${d.v}"]`).focus(); },
+  jobok: async d => { if (await faire("job-approve", { job: d.j }, T("Approved: the job leaves as soon as it fits"))) majMachine(); },
+  jobstop: async d => { const j = (S.jobs || []).find(x => x.id === d.j); if (await faire("job-stop", { job: d.j }, j?.status === "running" ? T("Stop requested") : T("Removed from the queue"))) majMachine(); },
+  jobfirst: async d => { if (await faire("job-first", { job: d.j }, T("Put first: nothing passes ahead of it any more"))) majMachine(); },
+  jobdone: async d => { if (await faire("job-done", { job: d.j }, T("Colab run marked as finished"))) majMachine(); },
+  jobretry: async d => { if (await faire("job-retry", { job: d.j }, T("Queued again"))) majMachine(); },
+  async joblog(d) {
+    let r; try { r = await appel("job-log?job=" + encodeURIComponent(d.j)); } catch (e) { return dire(e.message, true); }
+    const j = MC?.jobs.find(x => x.id === d.j) || (S.jobs || []).find(x => x.id === d.j) || { name: "", cmd: "" };
+    $("#tiroir").innerHTML = `<form method="dialog" data-f="aucun"><div class="dhd"><h2 id="tiroirT">${T("Log of the job")}</h2><button type="button" class="btn ico" data-act="fermer" aria-label="${esc(T("Close"))}">${ico("x")}</button></div><div class="dbody"><p class="muted small">${esc(j.name)} · <code>${esc(j.cmd)}</code></p><pre class="log">${esc(r.log || T("Nothing written yet."))}</pre></div></form>`;
+    $("#tiroir").showModal(); const p = $("#tiroir pre.log"); p.scrollTop = p.scrollHeight;
+  },
 };
 document.addEventListener("click", e => {
   if (e.target === $("#tiroir") || e.target === $("#pal") || e.target === $("#docs")) return e.target.close();      // click beside
@@ -970,6 +1047,7 @@ let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() 
 
 maj().then(() => afficher()).catch(e => { $("#vue").innerHTML = `<div class="vide">${esc(e.message)}</div>`; });
 setInterval(ticks, 1000);
+setInterval(() => { if (!document.hidden && route().v === "machine") majMachine(); }, 4000);
 setInterval(() => { if (!document.hidden) maj().catch(() => {}); }, 3000);
 setInterval(() => { if (!document.hidden && A?.run && actif(A.run)) suivre(); }, 1500);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) maj().catch(() => {}); });

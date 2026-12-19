@@ -49,7 +49,7 @@ pour mettre à jour.
 ## Au quotidien
 
 Ouvre `pm ui`. La page **Aujourd'hui** suffit la plupart du temps ; sans navigateur, `pm now` dit la même chose. Les
-pages Projets, Frise, Agents et Journal donnent le reste. Raccourcis : `Ctrl K` aller à, `/` rechercher, `N` lancer un
+pages Projets, Frise, Agents, Machine et Journal donnent le reste. Raccourcis : `Ctrl K` aller à, `/` rechercher, `N` lancer un
 agent.
 
 Les commandes acceptent aussi les noms français des options (`pm report <id> "…" --jalon "…" --fait "…" --etape "…"`,
@@ -60,6 +60,24 @@ Les commandes acceptent aussi les noms français des options (`pm report <id> "�
 Voir [FORMAT.fr.md](FORMAT.fr.md). Repères : `@ia`, `@toi`, `@attente(cause)`, `@taille(S|M|L)`, `@pour(AAAA-MM-JJ)`.
 Une ligne `suivi:` fait compter l'avancement dans un fichier du projet plutôt que l'estimer.
 
+## Calculs lourds
+
+Les entraînements, benchmarks et balayages de plusieurs projets se disputeraient la machine : mets-les en file.
+
+```bash
+pm machine                                  # charge, mémoire, GPU, disque, quel projet utilise quoi
+pm job add -p <id> --cpus 8 --ram 12 --hours 3 -- python train.py --epochs 50
+pm jobs                                     # la file, et quand chaque tâche partira et finira
+pm job stop|approve|first|retry|log <tâche> # les 4 derniers caractères de l'identifiant suffisent
+pm job add -p <id> --colab --hours 4 "entraînement sur Colab"    # suivi, pas lancé
+```
+
+Une tâche part dès qu'elle tient dans la part de la machine laissée aux tâches (60 % des threads et de la mémoire
+quand tu travailles, 90 % quand tu es absent), dans l'ordre des priorités des projets. Elle tourne dans une scope
+systemd utilisateur qui lui impose ce qu'elle a déclaré ; à ton retour, les tâches en cours sont ralenties. Les agents
+mettent leurs calculs lourds en file ; une tâche demandée par un agent attend ton accord, sauf en `autonomie: libre`.
+Détails et réglages `compute_*` : [README anglais](README.md#heavy-computations).
+
 ## Agents, rythme et Telegram
 
 Un orchestrateur travaille en mode `auto`, `edit` (édition) ou `analysis` (analyse), éventuellement dans une copie
@@ -69,7 +87,7 @@ quota le permet ; il ne pousse que si `"pace_push": true`. Le plafond hebdomadai
 s'applique à toute l'automatisation.
 
 `pm telegram` relie un bot (@BotFather) : `/today`, `/decisions`, `/launch`, `/agents`, `/projects`, `/check`,
-`/waiting`, `/explore`, `/journal`, `/settings`, `/mission` (les anciennes commandes `/jour`, `/lancer`… marchent
+`/waiting`, `/explore`, `/journal`, `/jobs`, `/settings`, `/mission` (les anciennes commandes `/jour`, `/lancer`… marchent
 aussi). Les messages d'un bot passent en clair chez Telegram : `pm set <id> telegram non` masque un projet.
 
 ## Réglages, commandes, tests
