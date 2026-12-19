@@ -19,8 +19,11 @@ you what is waiting for you, what an agent could do on its own, and what is bloc
   options, their consequences, a recommendation when the facts support one, with sources.
 - **Orchestrators.** Launch a headless Claude Code session on a project from the browser or from Telegram. It splits the
   mission, delegates to subagents, checks the work and reports back. Queue agents one after another.
-- **Weekly review and slides.** Every Monday a review and a ranked priority list; every Sunday evening a short HTML
-  slideshow of the week's progress.
+- **Weekly review and Friday decks.** Every Monday a review and a ranked priority list. Every Friday evening, each
+  project that moved gets its own short deck (10 pages at most: context, the week at a glance, what was done in bullets
+  and diagrams, next steps), as Beamer `.tex` + `.pdf` and as HTML, in `slides/<week>/`. With `"slides_drive":
+  "gdrive:Some-Folder"` in config.json they are copied to Google Drive with rclone (a card with `drive: no` stays
+  local), then announced on the desktop and in Telegram.
 - **English or French.** The interface, the Telegram bot, the AI's writing and the project files follow
   `"language"` in `config.json`. Files written in either language are read in both.
 
@@ -122,7 +125,7 @@ is an estimate, shown as such.
 | You close Claude Code | `SessionEnd` hook: commits, changed files and a transcript excerpt, then a report written by **haiku** | ~5k tokens |
 | You work outside Claude (editor, LaTeX, commits) | `cron` runs `pm scan` every 20 min; 60 min of silence closes the session | 0, then ~5k |
 | Monday morning, computer on | `pm weekly`: review, priorities, plan of the week (**sonnet**) | a few thousand tokens |
-| Sunday evening, computer on | `pm slides`: slides of the week (**sonnet**) | a few thousand tokens |
+| Friday from 5 pm, computer on | `pm slides`: one deck per project that moved (**sonnet**, needs pdflatex) | a few thousand tokens per project |
 | Each night from 2 am | exploration of up to 3 active projects that moved (**sonnet**, read-only) | a few cents per project |
 
 Components only talk through files: `state/events.jsonl` (append-only log) and `state/pending/<project>.json`
@@ -198,7 +201,7 @@ pm explore <id>                   # look for what comes next (--show, --accept I
 pm brief <id>                     # explain the open decisions
 pm report <id> "What was done" --milestone "..." --done "step" --step "new step @ai" --unblock "..."
 pm log <id> DECISION "Text"
-pm set <id> priority 1            # also: status, due, progress, tracking, autonomy, telegram
+pm set <id> priority 1            # also: status, due, progress, tracking, autonomy, telegram, drive
 pm undo <id>                      # restore the previous version of the card (30 kept)
 pm new <id> "Name" path/to/folder
 pm agent <id> "Mission" --mode analysis   # --model, --budget, --worktree, --folder, --after

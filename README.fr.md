@@ -17,7 +17,8 @@ chaque jour ce qui t'attend, ce qu'un agent peut faire seul, et ce qui est bloqu
   quand les faits le permettent, avec les sources.
 - **Orchestrateurs.** Lance une session Claude Code sans écran sur un projet, depuis le navigateur ou Telegram. Mets
   des agents à la suite l'un de l'autre.
-- **Bilan et slides de la semaine**, le lundi et le dimanche soir.
+- **Bilan du lundi et decks du vendredi** : chaque projet qui a avancé a son deck (10 pages au plus, Beamer `.tex` +
+  `.pdf` et HTML), copié sur Google Drive si `slides_drive` est réglé.
 - **Français ou anglais** : `"language": "fr"` dans `config.json`. Les fichiers écrits dans une langue se lisent dans
   l'autre.
 

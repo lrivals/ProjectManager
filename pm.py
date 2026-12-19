@@ -30,7 +30,7 @@ Quick use:
     pm scan                       detect activity (cron, every 20 min)
     pm summarize [--all]          write pending reports
     pm weekly                     weekly review + priorities
-    pm slides [--show]            slides of the week's progress (on its own on Sunday evening)
+    pm slides [project] [--show]  one deck per project that moved (Beamer PDF + HTML, on its own on Friday)
     pm pace [--now]               autonomous agents: quota, ceiling, free folders (or launch one)
     pm render                     regenerate dashboard.html
     pm install                    Claude Code hooks + git + cron
@@ -41,6 +41,12 @@ Quick use:
     pm agents                     launched orchestrators and their state
     pm agent-reply <run> "..."    answer an orchestrator (resumes its session)
     pm agent-stop <run>           stop an orchestrator
+    pm machine                    what the machine does: load, memory, GPU, use per project, room for jobs
+    pm job add [-p id] [--cpus N] [--ram GB] [--gpu] [--hours H] -- <command>
+                                  queue a heavy job (training, benchmark): it starts when it fits, by priority
+    pm job add --colab [-p id] --hours H "description"   follow a Colab run
+    pm jobs                       the queue, and when each job should start and end
+    pm job stop|approve|first|done|retry|log <job>
 Standard library only, Python >= 3.9, Linux.
 """
 import argparse
@@ -103,14 +109,21 @@ DEFAULT_CONFIG = {
     "explore_auto": True,
     "notifications": True,
     "check_network": True,
+    "compute_active": 0.6,         # share of threads and memory jobs may take while you work…
+    "compute_idle": 0.9,           # …and while you are away
+    "compute_idle_minutes": 15,    # no keyboard or mouse for this long, no Claude Code session: you are away
+    "compute_starve_hours": 6,     # after this wait, no smaller job passes ahead of a queued one
+    "compute_ram_margin_gb": 4,    # memory always left free when a job starts
+    "compute_agent_share": 0.75,   # ceiling of a job asked by an orchestrator (threads and memory)
+    "slides_drive": "",            # rclone destination of the Friday decks, e.g. "gdrive:ProjectManager-Slides"
 }
 EVENT_TYPES = ("MILESTONE", "DECISION", "ADDED", "REPORT")
 HISTORY = 30             # versions kept per card
 FIELDS = ("priority", "status", "due", "progress", "tracking", "name", "collaborators", "paths", "since", "links",
-          "telegram", "autonomy")
+          "telegram", "autonomy", "drive")
 SECTIONS = ("goal", "state", "steps", "blockers")
 CARD_KEYS = ["id", "name", "status", "progress", "priority", "due", "collaborators", "paths", "since", "last_activity"]
-VALUED = {"status": "status", "autonomy": "autonomy", "telegram": "yes"}     # fields whose values are words
+VALUED = {"status": "status", "autonomy": "autonomy", "telegram": "yes", "drive": "yes"}     # fields whose values are words
 POSTPONED_WORDS = ("postponed by you", "reportée par toi")
 
 
@@ -1263,10 +1276,10 @@ def catch_up():
             jsave(STATE / "auto.json", {**jload(STATE / "auto.json", {}), "review": time.time()})
         with contextlib.redirect_stdout(None):
             weekly(auto=True)
-    sunday = (n - dt.timedelta(days=(n.weekday() - 6) % 7)).replace(hour=18, minute=0, second=0, microsecond=0)
-    import pm_slides                            # slides: Sunday from 6 pm, or at the first start after
-    week = sunday.strftime("%G-W%V")
-    if (cfg()["auto_summarize"] and n >= sunday and not pm_slides.path(week).exists()
+    import pm_slides                            # decks: Friday from 5 pm, or at the first start after
+    friday = pm_slides.last_friday(n)
+    week = friday.strftime("%G-W%V")
+    if (cfg()["auto_summarize"] and n >= friday and not pm_slides.done(week)
             and time.time() - auto.get("slides", 0) > 2 * 3600 and quota_ok() and online()):
         with lock():
             jsave(STATE / "auto.json", {**jload(STATE / "auto.json", {}), "slides": time.time()})
@@ -1275,6 +1288,9 @@ def catch_up():
         detach("explore-auto")
     import pm_agents                            # the queue moves on even if a watcher crashed
     pm_agents.advance_queue()
+    with contextlib.suppress(Exception):        # heavy jobs: start what fits, even if every watcher died
+        import pm_compute
+        pm_compute.tick()
     import pm_pace                              # autonomous agents: resume work if the quota allows it
     if pm_pace.cfg("pace_auto") and pm_pace.free_projects():
         detach("pace", "--now")
@@ -1934,6 +1950,9 @@ def main(argv):
     elif cmd in ("agent", "agents", "agent-reply", "agent-stop", "agent-run"):
         import pm_agents
         pm_agents.cli(cmd, a)
+    elif cmd in ("machine", "job", "jobs", "job-run"):
+        import pm_compute
+        pm_compute.cli(cmd, a)
     elif cmd == "hook-start":
         hook_start()
     elif cmd == "hook-end":
