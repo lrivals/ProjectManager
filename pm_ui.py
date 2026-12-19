@@ -34,6 +34,8 @@ import pm_agents as ag
 import pm_brief
 import pm_compute
 import pm_docs
+import pm_article
+import pm_audit
 import pm_explore
 import pm_today
 import pm_tracking
@@ -77,6 +79,16 @@ def state():
                       "left": sum(pm_tracking.normal(x) not in b["briefs"] for x in pm_brief.decisions(p))}
         e = pm_explore.read(p.id)
         d["explore"] = {k: e.get(k) for k in ("state", "end", "message", "summary", "cost")} if e.get("state") else None
+        w = pm_article.last(p.id, done=False)
+        d["article"] = {"running": pm_article.running(p.id), **({
+            k: w.get(k) for k in ("ts", "title", "kind", "message", "pdf", "verified", "sections", "todo", "latex_error")}
+            if w else {})}
+        a = pm_audit.last(p.id, done=False)
+        d["audit"] = {"running": pm_audit.running(p.id), **({
+            "ts": a["ts"], "message": a.get("message", ""), "summary": a.get("summary", ""), "boost": a.get("boost", ""),
+            "cost": a.get("cost", 0), "score": pm_audit.total(a), "trend": pm_audit.trend(p.id, a).strip(" ()"),
+            "scores": [{"label": pm_audit.label(x["axis"]), "score": x["score"], "why": x["why"]}
+                       for x in a.get("scores", [])]} if a else {})}
     runs = [{k: v for k, v in r.items() if k not in ("pid", "cwd")} for r in every[:200]]
     with contextlib.suppress(Exception):        # a job whose watcher died, a place that freed up
         pm_compute.tick()
@@ -318,6 +330,9 @@ def do_editor(d):
 ACTIONS = {
     "step": do_step, "new-step": do_new_step, "card": do_card, "event": do_event,
     "launch": do_launch, "launch-batch": do_launch_batch, "editor": do_editor, "retype": do_retype, "explore": do_explore,
+    "audit": lambda d: pm_audit.launch(project(d), bool(d.get("force"))),
+    "article": lambda d: pm_article.launch(project(d), "paper" if d.get("kind") == "paper" else "report"),
+    "article-open": lambda d: pm_article.open_pdf(project(d).id),
     "summarize": do_summarize, "decide-step": do_decide_step, "postpone": do_postpone,
     "explain": lambda d: pm_brief.launch(project(d), line(d.get("text"), 1000) or None),
     "proposal": lambda d: pm_explore.decide(project(d).id, str(d.get("id")), str(d.get("choice"))),

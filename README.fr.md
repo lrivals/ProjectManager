@@ -13,8 +13,19 @@ chaque jour ce qui t'attend, ce qu'un agent peut faire seul, et ce qui est bloqu
 - **Propositions avec preuve.** Un agent en lecture seule explore un projet et propose les quelques étapes qui comptent,
   les décisions à prendre et les corrections de la fiche. Chaque proposition cite un fichier ; un programme vérifie que
   la citation y est, sinon elle est écartée. Rien n'entre dans une fiche sans ton clic.
+- **Des fiches qui restent justes.** Chaque nuit, les fiches qui ont le plus changé sont relues contre les fichiers du
+  projet, même s'il est occupé : une ligne que les fichiers contredisent t'arrive en correction, avec sa citation. Un
+  compte rendu qui nomme une étape sans pouvoir la citer propose la ligne la plus proche au lieu de deviner.
 - **Fiches de décision.** Pour une étape qui attend ton choix : l'enjeu, les options, leurs conséquences, un conseil
   quand les faits le permettent, avec les sources.
+- **Audit et plan 10x.** `pm audit <id>` (ou le bouton *Audit*, `/audit` dans Telegram, `/pm-boost` dans Claude
+  Code) note un projet sur huit axes, architecture et documentation comprises, trouve ce qui le freine et planifie les
+  quelques changements qui multiplieraient son avancement, le plus gros levier d'abord. Chaque constat et chaque étape
+  cite un fichier ; les étapes du plan arrivent en propositions, prêtes à confier à un agent. Rien n'est redépensé tant
+  que le projet n'a pas changé.
+- **Articles en LaTeX.** `pm article <id>` rédige un rapport technique, ou avec `--kind paper` un brouillon d'article
+  scientifique, à partir des fichiers du projet : `.tex` + `.pdf`, schémas, sources en annexe. Ce que les fichiers ne
+  disent pas reste une case *à compléter* visible, jamais une invention.
 - **Orchestrateurs.** Lance une session Claude Code sans écran sur un projet, depuis le navigateur ou Telegram. Mets
   des agents à la suite l'un de l'autre.
 - **Bilan du lundi et decks du vendredi** : chaque projet qui a avancé a son deck (10 pages au plus, Beamer `.tex` +
@@ -78,6 +89,23 @@ systemd utilisateur qui lui impose ce qu'elle a déclaré ; à ton retour, les t
 mettent leurs calculs lourds en file ; une tâche demandée par un agent attend ton accord, sauf en `autonomie: libre`.
 Détails et réglages `compute_*` : [README anglais](README.md#heavy-computations).
 
+## Audit et articles
+
+```bash
+pm audit <id>                    # notes, constats, levier 10x, plan ; gratuit si rien n'a changé (--force pour refaire)
+pm explore <id> --accepter ID    # garder une étape du plan (ou depuis l'interface, ou Telegram)
+pm article <id>                  # rapport technique .tex + .pdf dans <dossier de données>/articles/<id>/
+pm article <id> --kind paper --lang en   # brouillon d'article scientifique, en anglais
+pm article <id> --ouvrir         # ouvrir le dernier PDF
+```
+
+L'audit mesure d'abord sans IA ce qu'un programme peut garantir (structure des dossiers, points d'entrée, plus gros
+fichiers source, tests, CI, dépendances, plan du README, guides et schémas, fichiers lourds ou sensibles, état git),
+puis un seul appel en lecture seule note les huit axes (cap, architecture, code, vérification, documentation,
+reproductibilité, façon de travailler, risques), décrit l'architecture telle qu'il l'a comprise et classe le plan par
+gain sur effort. L'article réutilise ces faits et cette carte de l'architecture. Fonctionnement détaillé et schéma de
+l'architecture de ProjectManager : [README anglais](README.md#architecture).
+
 ## Agents, rythme et Telegram
 
 Un orchestrateur travaille en mode `auto`, `edit` (édition) ou `analysis` (analyse), éventuellement dans une copie
@@ -87,7 +115,7 @@ quota le permet ; il ne pousse que si `"pace_push": true`. Le plafond hebdomadai
 s'applique à toute l'automatisation.
 
 `pm telegram` relie un bot (@BotFather) : `/today`, `/decisions`, `/launch`, `/agents`, `/projects`, `/check`,
-`/waiting`, `/explore`, `/journal`, `/jobs`, `/settings`, `/mission` (les anciennes commandes `/jour`, `/lancer`… marchent
+`/waiting`, `/explore`, `/audit`, `/article`, `/journal`, `/jobs`, `/settings`, `/mission` (les anciennes commandes `/jour`, `/lancer`… marchent
 aussi). Les messages d'un bot passent en clair chez Telegram : `pm set <id> telegram non` masque un projet.
 
 ## Confidentialité

@@ -27,11 +27,14 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 import pm
 import pm_agents as ag
 import pm_brief
 import pm_compute
+import pm_article
+import pm_audit
 import pm_explore
 import pm_today
 import pm_tracking
@@ -42,7 +45,7 @@ CONF, STATE = pm.STATE / "telegram.json", pm.STATE / "telegram-state.json"
 VALIDITY = 48 * 3600              # seconds: an old button no longer does anything
 CHOICE = re.compile(r"\b(tranch|choisi|decid|fixer|arbitr|clarifi|choose|choice|pick|select|settle)")
 ALIASES = {"/taches": "/jobs", "/calculs": "/jobs", "/jour": "/today", "/lancer": "/launch", "/projets": "/projects", "/verifier": "/check",
-           "/attente": "/waiting", "/explorer": "/explore", "/reglages": "/settings", "/aide": "/help"}
+           "/attente": "/waiting", "/explorer": "/explore", "/auditer": "/audit", "/rediger": "/article", "/reglages": "/settings", "/aide": "/help"}
 
 
 def size_label(s):
@@ -59,6 +62,8 @@ def help_text():
 /check: cards to correct, proposals, steps to sort
 /waiting: what is blocked, and by what
 /explore: look for what comes next
+/audit: score a project and plan the changes that multiply its progress
+/article: write a LaTeX article (PDF) on a project, from its files
 /mission project text: hand over a free mission
 /journal: latest reports
 /jobs: heavy jobs, the queue and when each one should start
@@ -71,7 +76,7 @@ def commands():
     return [("today", t("What is waiting for you")), ("decisions", t("What you have to decide")),
             ("launch", t("Hand steps to agents")), ("agents", t("Follow, review, answer")),
             ("projects", t("Cards, steps, priorities")), ("check", t("Cards and proposals to validate")),
-            ("waiting", t("What is blocked")), ("explore", t("Look for what comes next")),
+            ("waiting", t("What is blocked")), ("explore", t("Look for what comes next")), ("audit", t("Audit a project: the 10x lever")), ("article", t("A LaTeX article on a project")),
             ("journal", t("Latest reports")), ("jobs", t("Heavy jobs and their queue")), ("settings", t("Model and ceiling of the agents")),
             ("help", t("Every command"))]
 
@@ -91,7 +96,7 @@ def call_api(token, method, wait=15, document=None, **params):
         sep, (name, content) = secrets.token_hex(16), document
         body = "".join(f'--{sep}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n' for k, v in params.items())
         body = (body + f'--{sep}\r\nContent-Disposition: form-data; name="document"; filename="{name}"\r\n'
-                "Content-Type: text/plain; charset=utf-8\r\n\r\n").encode() + content + f"\r\n--{sep}--\r\n".encode()
+                f"Content-Type: {'application/pdf' if name.endswith('.pdf') else 'text/plain; charset=utf-8'}\r\n\r\n").encode() + content + f"\r\n--{sep}--\r\n".encode()
         headers["Content-Type"] = f"multipart/form-data; boundary={sep}"
     try:
         with urllib.request.urlopen(urllib.request.Request(url, body, headers), timeout=wait) as r:
@@ -461,7 +466,8 @@ class Bot:
         fields = [(t("Priority"), "priority"), (t("Status"), "status"), (t("Due date"), "due")] \
             + [(t("Progress"), "progress")] * (not m.get("tracking"))
         self.say("\n\n".join(lines), [
-            [self.button(t("Steps ({n})", n=len(opened)), "steps", **k), self.button(t("Explore"), "explore", **k)],
+            [self.button(t("Steps ({n})", n=len(opened)), "steps", **k), self.button(t("Explore"), "explore", **k), self.button(t("Audit"), "audit", **k)],
+            [self.button(t("Technical report"), "article", kind="report", **k), self.button(t("Article draft"), "article", kind="paper", **k)],
             [self.button(t("Free mission"), "ask", field="mission", **k), self.button(t("Add a step"), "ask", field="step", **k)],
             [self.button(s, "set", field=c, **k) for s, c in fields],
             [self.button(t("Record an event"), "ask", field="event", **k), self.button(t("History"), "history", **k)]])
@@ -809,7 +815,8 @@ class Bot:
             "postpone": lambda: self.postpone(target, g("days")),
             "apply": lambda: self.apply(a),
             "setting": lambda: self.setting(a["field"], a["value"]),
-            "decision": lambda: self.decision(a["project"], a["id"]), "explore": lambda: self.explore(a["project"]),
+            "decision": lambda: self.decision(a["project"], a["id"]), "explore": lambda: self.explore(a["project"]), "audit": lambda: self.audit(a["project"]),
+            "article": lambda: self.article(a["project"], a.get("kind", "report")),
             "proposed": lambda: self.see(f"p:{a['id']}"), "all": self.explore_all,
             "decide": lambda: self.conclude({"project": a["project"], "id": a["id"]}, a["choice"]),
             "run": lambda: self.run(a["run"]), "job": lambda: self.job(a["job"]), "changes": lambda: self.changes(a["run"]),
@@ -827,6 +834,56 @@ class Bot:
         p = self.project(pid)
         pm_explore.launch(p)
         self.say(t("Exploration of {name} started. I will send you the result.", name=esc(p.name, 60)))
+
+    def audit(self, pid):
+        p = self.project(pid)
+        pm_audit.launch(p)
+        self.say(t("Audit of {name} started: a few minutes. I will send you the score, the 10x lever and the plan.",
+                   name=esc(p.name, 60)))
+
+    def choose_audit(self):
+        P = [p for p in self.shown().values() if p.meta.get("status") == "active" and p.paths()]
+        self.say(t("Which project to audit? An agent reads it without changing anything, scores it and plans the few "
+                   "changes that would multiply its progress."), [self.button(p.name, "audit", project=p.id) for p in P[:12]])
+
+    def audited(self, p, a):
+        if a.get("message"):
+            return self.say(t("The audit of {name} failed: {m}", name=esc(p.name, 60), m=esc(a["message"], 300)))
+        items = [i for i in pm_audit.plan_items(p.id, a) if i["status"] == "proposed"]
+        weak = sorted(a["scores"], key=lambda x: x["score"])[:3]
+        self.say(t("<b>{name}</b> audited: {score}", name=esc(p.name, 60), score="{}/{}".format(*pm_audit.total(a)))
+                 + esc(pm_audit.trend(p.id, a), 60) + f"\n{esc(a['summary'], 500)}"
+                 + (f"\n\n⚡ <b>{t('10x lever')}</b> {esc(a['boost'], 400)}" if a.get("boost") else "")
+                 + "\n\n" + "\n".join(f"• {esc(pm_audit.label(x['axis']), 30)} {x['score']}/5: {esc(x['why'], 160)}" for x in weak)
+                 + ("\n\n<b>" + t("Plan") + "</b>\n" + "\n".join(f"{n}. {esc(i['title'], 160)}" for n, i in enumerate(items, 1))
+                    if items else ""),
+                 [self.button((t("Launch: {x}") if i["who"] == "ai" else t("See: {x}")).format(x=i["title"]), "proposed", id=i["id"])
+                  for i in items])
+
+    def article(self, pid, kind="report"):
+        p = self.project(pid)
+        pm_article.launch(p, kind)
+        self.say(t("Writing the article on {name}: several minutes. I will send you the PDF.", name=esc(p.name, 60)))
+
+    def choose_article(self):
+        P = [p for p in self.shown().values() if p.meta.get("status") == "active" and p.paths()]
+        self.say(t("Which project? An agent reads its files and writes a technical report in LaTeX, every section with "
+                   "its sources. For a draft of a scientific article, open the project's card."),
+                 [self.button(p.name, "article", project=p.id, kind="report") for p in P[:12]])
+
+    def written(self, p, w):
+        if w.get("message"):
+            return self.say(t("The article on {name} failed: {m}", name=esc(p.name, 60), m=esc(w["message"], 300)))
+        line = t("<b>{title}</b>\n{v}/{n} section(s) backed by a quote, {todo} point(s) to complete.",
+                 title=esc(w["title"], 200), v=w["verified"], n=w["sections"], todo=w["todo"])
+        if not w.get("pdf"):
+            return self.say(line + "\n" + t("pdflatex failed: {e}", e=esc(w.get("latex_error"), 300)))
+        import pm_slides
+        if not pm_slides.on_drive(p):           # a card saying `drive: no` keeps its documents on the computer
+            return self.say(line + "\n" + t("On the computer only: <code>{f}</code>", f=esc(w["pdf"], 300)))
+        self.say(line)
+        self.api("sendDocument", wait=120, document=(Path(w["pdf"]).name, Path(w["pdf"]).read_bytes()[:45_000_000]),
+                 chat_id=self.conf["chat"])
 
     def explore_all(self):
         pm_ui.do_explore({"all": True})
@@ -854,6 +911,8 @@ class Bot:
             "/waiting": lambda: self.block("waiting"), "/settings": self.agent_settings, "/jobs": self.jobs,
             "/projects": lambda: self.card(rest) if rest else self.projects(),
             "/explore": lambda: self.explore(rest) if rest else self.choose_exploration(),
+            "/audit": lambda: self.audit(rest) if rest else self.choose_audit(),
+            "/article": lambda: self.article(rest) if rest else self.choose_article(),
             **{x: lambda: self.say(help_text()) for x in ("/start", "/help")}}
         if not text:
             self.say(t("I only read text."))
@@ -885,6 +944,8 @@ class Bot:
             self.state["runs"] = key
             self.state["explore"] = {p.id: pm_explore.read(p.id).get("end") for p in pm.all_projects()}
             self.state["briefs"] = {p.id: pm_brief.read(p.id).get("end") for p in pm.all_projects()}
+            self.state["articles"] = {p.id: (pm_article.last(p.id, done=False) or {}).get("ts") for p in pm.all_projects()}
+            self.state["audits"] = {p.id: (pm_audit.last(p.id, done=False) or {}).get("id") for p in pm.all_projects()}
             return self.save()
         changed = False
         for r in runs:
@@ -922,6 +983,18 @@ class Bot:
             if x.get("end") and x["end"] != seen.get(p.id) and x["state"] != "running":
                 self.notify(self.explained, p, x)
                 seen[p.id], changed = x["end"], True
+        seen = self.state.setdefault("audits", {})
+        for p in P.values():
+            a = pm_audit.last(p.id, done=False)
+            if a and a["id"] != seen.get(p.id) and not pm_audit.running(p.id):
+                self.notify(self.audited, p, a)
+                seen[p.id], changed = a["id"], True
+        seen = self.state.setdefault("articles", {})
+        for p in P.values():
+            w = pm_article.last(p.id, done=False)
+            if w and w["ts"] != seen.get(p.id) and not pm_article.running(p.id):
+                self.notify(self.written, p, w)
+                seen[p.id], changed = w["ts"], True
         import pm_slides
         h = pm_slides.read()
         if h.get("end") and h["end"] != self.state.get("slides"):

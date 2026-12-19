@@ -6,7 +6,7 @@
  "Project added to ProjectManager": "Projet ajouté au ProjectManager",
  "Data folder: {home}": "Dossier des données : {home}",
  "{n} project(s) added. Next: `pm install` (hooks, git, cron), then `pm ui`.": "{n} projet(s) ajouté(s). Ensuite : `pm install` (hooks, git, cron), puis `pm ui`.",
- "Claude Code: SessionStart/SessionEnd hooks + /pm command ({file})": "Claude Code : hooks SessionStart/SessionEnd + commande /pm ({file})",
+ "Claude Code: SessionStart/SessionEnd hooks + /pm and /pm-boost commands ({file})": "Claude Code : hooks SessionStart/SessionEnd + commandes /pm et /pm-boost ({file})",
  " = {done}/{total} in {source}": " = {done}/{total} dans {source}",
  " estimated": " estimé",
  "## Project: {name} [{status}, {pct}%{detail}]": "## Projet : {name} [{status}, {pct}%{detail}]",

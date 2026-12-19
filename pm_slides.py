@@ -285,16 +285,7 @@ def tex(s):
     return "".join(out)
 
 
-PREAMBLE = r"""\documentclass[aspectratio=169,11pt]{beamer}
-\usepackage[T1]{fontenc}
-\usepackage[utf8]{inputenc}
-\usepackage{lmodern}
-\usepackage{textcomp}
-\usepackage{amssymb}
-\usepackage{tikz}
-\usepackage{adjustbox}
-\usetikzlibrary{arrows.meta}
-\definecolor{accent}{HTML}{2F6F5E}
+COLORS = r"""\definecolor{accent}{HTML}{2F6F5E}
 \definecolor{ink}{HTML}{1D2321}
 \definecolor{soft}{HTML}{5D6662}
 \definecolor{rule}{HTML}{DCD8CF}
@@ -303,7 +294,25 @@ PREAMBLE = r"""\documentclass[aspectratio=169,11pt]{beamer}
 \definecolor{whome}{HTML}{2F6F5E}
 \definecolor{whoai}{HTML}{3B5BA5}
 \definecolor{whowait}{HTML}{8A6D1E}
-\setbeamertemplate{navigation symbols}{}
+"""
+TIKZ = r"""\tikzset{box/.style={draw=accent,line width=0.8pt,rounded corners=3pt,fill=white,align=center,text width=2.5cm,
+  minimum height=1.1cm,font=\small},
+  freshbox/.style={box,draw=fresh,fill=fresh!8},
+  panel/.style={draw=rule,line width=0.8pt,rounded corners=4pt,fill=white,align=left,text width=5.2cm,inner sep=8pt,
+  minimum height=2.4cm},
+  tile/.style={draw=rule,line width=0.8pt,rounded corners=4pt,fill=white,align=center,text width=2.4cm,minimum height=1.7cm},
+  arrow/.style={-{Stealth[length=2.4mm]},line width=1pt,color=soft}}
+"""                                 # shared with the articles (pm_article.py)
+PREAMBLE = (r"""\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{textcomp}
+\usepackage{amssymb}
+\usepackage{tikz}
+\usepackage{adjustbox}
+\usetikzlibrary{arrows.meta}
+""" + COLORS + r"""\setbeamertemplate{navigation symbols}{}
 \setbeamercolor{background canvas}{bg=paper}
 \setbeamercolor{normal text}{fg=ink}
 \setbeamercolor{frametitle}{fg=accent}
@@ -312,15 +321,8 @@ PREAMBLE = r"""\documentclass[aspectratio=169,11pt]{beamer}
 \setbeamertemplate{itemize items}[circle]
 \setbeamertemplate{footline}{\leavevmode\hbox to\paperwidth{\hspace{1.2em}{\scriptsize\color{soft}<<NAME>>}\hfill%
 {\scriptsize\color{soft}<<WEEK>>\quad\insertframenumber/\inserttotalframenumber}\hspace{1.2em}}\vspace{0.6em}}
-\tikzset{box/.style={draw=accent,line width=0.8pt,rounded corners=3pt,fill=white,align=center,text width=2.5cm,
-  minimum height=1.1cm,font=\small},
-  freshbox/.style={box,draw=fresh,fill=fresh!8},
-  panel/.style={draw=rule,line width=0.8pt,rounded corners=4pt,fill=white,align=left,text width=5.2cm,inner sep=8pt,
-  minimum height=2.4cm},
-  tile/.style={draw=rule,line width=0.8pt,rounded corners=4pt,fill=white,align=center,text width=2.4cm,minimum height=1.7cm},
-  arrow/.style={-{Stealth[length=2.4mm]},line width=1pt,color=soft}}
-\begin{document}
-"""
+""" + TIKZ + r"""\begin{document}
+""")
 
 
 def tile(i, value, label):

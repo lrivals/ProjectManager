@@ -15,8 +15,18 @@ you what is waiting for you, what an agent could do on its own, and what is bloc
 - **Proposals with evidence.** A read-only agent explores a project and proposes the few next steps that matter, the
   decisions to take, and corrections to the card. Each proposal quotes a file; a program checks that the quote really
   is there, otherwise the proposal is dropped. Nothing enters a card without your click.
+- **Cards that stay true.** Each night, the cards that changed the most are read against the project's files, busy
+  projects included: a line the files contradict comes to you as a correction, with its quote. A session report that
+  names a step it cannot quote proposes the closest line instead of guessing.
 - **Decision briefs.** For a step that needs your choice, an agent writes a one-page brief: what is at stake, the
   options, their consequences, a recommendation when the facts support one, with sources.
+- **Audit and 10x plan.** `pm audit <id>` (or the *Audit* button, `/audit` in Telegram, `/pm-boost` in Claude Code)
+  scores a project on eight axes, architecture and documentation included, finds what holds it back, and plans the few
+  changes that would multiply its progress, the biggest lever first. Each finding and step quotes a file; the plan's
+  steps arrive as proposals, ready to hand to an agent. Nothing is spent again while the project did not change.
+- **Articles in LaTeX.** `pm article <id>` writes a technical report, or `--kind paper` the draft of a scientific
+  article, from the project's own files: `.tex` + `.pdf`, diagrams, sources in an appendix. What the files do not give
+  stays a visible *to complete* box instead of an invention.
 - **Orchestrators.** Launch a headless Claude Code session on a project from the browser or from Telegram. It splits the
   mission, delegates to subagents, checks the work and reports back. Queue agents one after another.
 - **Weekly review and Friday decks.** Every Monday a review and a ranked priority list. Every Friday evening, each
@@ -128,7 +138,67 @@ is an estimate, shown as such.
 | Monday morning, computer on | `pm weekly`: review, priorities, plan of the week (**sonnet**) | a few thousand tokens |
 | Friday from 5 pm, computer on | `pm slides`: one deck per project that moved (**sonnet**, needs pdflatex) | a few thousand tokens per project |
 | Each night from 2 am | exploration of up to 3 active projects that moved (**sonnet**, read-only) | a few cents per project |
+| On demand | `pm audit`: scores, findings, the 10x lever and a ranked plan (**sonnet**, read-only); reused while nothing changed | a few cents to `audit_budget` |
+| On demand | `pm article`: a LaTeX report or article draft, compiled with pdflatex (**sonnet**, read-only) | up to `article_budget` |
 | Then | check of up to 3 cards that changed the most since their last check: only lines the project's files contradict, proposed as *cards to correct*; busy projects too (read-only) | a few cents per card |
+
+### Architecture
+
+```mermaid
+flowchart LR
+  subgraph collect["Collect (no AI)"]
+    H["Claude Code hooks<br/>git hooks"] --> E[("state/events.jsonl<br/>state/pending/")]
+    C["cron: pm scan"] --> E
+  end
+  E --> W["Report writer<br/>claude -p, haiku"]
+  W --> K[("PROJECT.md<br/>one card per project")]
+  subgraph read["Read-only agents (claude -p: Read, Grep, Glob)"]
+    X["pm explore"]
+    A["pm audit"]
+    R["pm article"]
+  end
+  K --> X & A & R
+  X --> P[("state/proposals/")]
+  A --> P
+  A --> AU[("state/audits/")]
+  R --> AR[("articles/&lt;id&gt;/ .tex .pdf")]
+  P -->|"your click"| K
+  P --> G["pm agent<br/>orchestrators"]
+  K --> U["pm ui · Telegram · dashboard · Friday decks"]
+```
+
+| Module | Role |
+|---|---|
+| `pm.py` | Cards, collection (hooks, scan, git), session reports, weekly review, commands |
+| `pm_tracking.py` | Steps and their markers, counted progress |
+| `pm_explore.py` | The read-only AI call shared by the explorer, the audit and the articles; quote checking; proposals |
+| `pm_audit.py` | Measured facts, audit, improvement plan |
+| `pm_article.py` | Articles: digest, checked sections, LaTeX layout |
+| `pm_brief.py` | Decision briefs |
+| `pm_agents.py`, `pm_pace.py`, `pm_compute.py` | Orchestrators, autonomous rhythm and quota, queue of heavy jobs |
+| `pm_slides.py` | Friday decks; its LaTeX helpers (escaping, TikZ diagrams, pdflatex) serve the articles too |
+| `pm_ui.py` + `ui.html`, `pm_telegram.py`, `pm_today.py` | Interface, bot, the "Today" page |
+| `pm_i18n.py`, `locales/` | English and French |
+
+### Audit and articles
+
+`pm audit` first measures what a program can vouch for, without AI: per folder, git's list of files (or a bounded walk),
+the main folders and their weight, entry points, the largest source files, tests, CI, declared dependencies and lock
+files, the README's outline, guides and diagrams, heavy or secret-looking files (named, never opened), and git's state.
+One read-only call then reads the files it needs and returns, as JSON with a fixed schema: a score from 0 to 5 on
+**direction, architecture, code, verification, documentation, reproducibility, workflow and risks**, the architecture
+as it understood it (`path: role -> what it uses`), up to 8 findings and up to 6 plan steps ranked by gain over effort,
+the **10x lever** first. A finding or a step whose quote is not in the quoted file is dropped. The steps join the
+explorer's proposals: accept them with `pm explore <id> --accept ID`, or from the interface or Telegram, and an `@ai`
+step can go straight to an agent. The audit is recorded in `state/audits/<id>.json` (history, trend of the score) and
+`state/audits/<id>.md` (the last report). A fingerprint of the commits, the uncommitted files, the card and the folder
+listing makes a second `pm audit` free while nothing changed; `--force` redoes it.
+
+`pm article` reuses the audit's facts and architecture map. The agent writes the sections (plain text, optional
+diagrams of the Friday decks' kinds), each with 1 to 4 quotes; a section whose quotes are not found is printed with an
+*unverified* mark. The code escapes the text for LaTeX, lays it out and compiles it twice with pdflatex; if a diagram
+breaks the compilation, the article is compiled again without diagrams. Files go to `<data folder>/articles/<id>/`:
+`.json` (the content), `.tex` (edit it freely) and `.pdf`. Telegram sends the PDF only for a card without `drive: no`.
 
 Components only talk through files: `state/events.jsonl` (append-only log) and `state/pending/<project>.json`
 (activity not summarized yet). If the AI is unreachable nothing is lost: the report waits and the scan tries again.
@@ -218,6 +288,8 @@ pm job add -p <id> --colab --hours 4 "training on Colab"    # followed, not laun
 | `model_session` / `model_weekly` | haiku / sonnet | Models of the reports and of the weekly review |
 | `agent_model`, `agent_mode`, `agent_budget`, `agent_max` | opus, auto, 10, 3 | Orchestrator defaults |
 | `explore_model`, `explore_budget`, `explore_max`, `explore_auto` | sonnet, 1, 3, true | Night exploration |
+| `audit_model`, `audit_budget` | empty (= `explore_model`), 1.5 | Audit, on demand only: model and dollar ceiling |
+| `article_model`, `article_budget` | empty (= `explore_model`), 2 | Articles, on demand only: model and dollar ceiling |
 | `check_max`, `check_budget` | 3, 0.3 | Night check of the cards: how many (0: none), dollar ceiling per card |
 | `explore_quota` | 0.70 | Share of the weekly quota automation may use |
 | `pace_auto`, `pace_push`, `pace_release` | true, false, 6 | Autonomous projects |
@@ -244,6 +316,8 @@ pm show <id>                      # a project's card
 pm start <id> / pm end <id>       # a session outside Claude Code (editor, LaTeX…), reported at the end
 pm explore <id>                   # look for what comes next (--show, --accept ID, --reject ID, --decide ID "choice")
 pm explore <id> --check           # only look for lines of the card that the project's files contradict
+pm audit [id]                     # audit + improvement plan, the 10x lever first (--show, --force, --json)
+pm article [id] --kind paper      # LaTeX article (.tex + .pdf): report (default) or paper; --lang, --show, --open
 pm brief <id>                     # explain the open decisions
 pm report <id> "What was done" --milestone "..." --done "step" --step "new step @ai" --unblock "..."
 pm log <id> DECISION "Text"
