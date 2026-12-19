@@ -13,6 +13,9 @@ chaque jour ce qui t'attend, ce qu'un agent peut faire seul, et ce qui est bloqu
 - **Propositions avec preuve.** Un agent en lecture seule explore un projet et propose les quelques étapes qui comptent,
   les décisions à prendre et les corrections de la fiche. Chaque proposition cite un fichier ; un programme vérifie que
   la citation y est, sinon elle est écartée. Rien n'entre dans une fiche sans ton clic.
+- **Des fiches qui restent justes.** Chaque nuit, les fiches qui ont le plus changé sont relues contre les fichiers du
+  projet, même s'il est occupé : une ligne que les fichiers contredisent t'arrive en correction, avec sa citation. Un
+  compte rendu qui nomme une étape sans pouvoir la citer propose la ligne la plus proche au lieu de deviner.
 - **Fiches de décision.** Pour une étape qui attend ton choix : l'enjeu, les options, leurs conséquences, un conseil
   quand les faits le permettent, avec les sources.
 - **Orchestrateurs.** Lance une session Claude Code sans écran sur un projet, depuis le navigateur ou Telegram. Mets

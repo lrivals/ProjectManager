@@ -15,6 +15,9 @@ you what is waiting for you, what an agent could do on its own, and what is bloc
 - **Proposals with evidence.** A read-only agent explores a project and proposes the few next steps that matter, the
   decisions to take, and corrections to the card. Each proposal quotes a file; a program checks that the quote really
   is there, otherwise the proposal is dropped. Nothing enters a card without your click.
+- **Cards that stay true.** Each night, the cards that changed the most are read against the project's files, busy
+  projects included: a line the files contradict comes to you as a correction, with its quote. A session report that
+  names a step it cannot quote proposes the closest line instead of guessing.
 - **Decision briefs.** For a step that needs your choice, an agent writes a one-page brief: what is at stake, the
   options, their consequences, a recommendation when the facts support one, with sources.
 - **Orchestrators.** Launch a headless Claude Code session on a project from the browser or from Telegram. It splits the
