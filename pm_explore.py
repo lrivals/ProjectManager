@@ -1051,8 +1051,10 @@ def cli(cmd, a):
             if r["message"]:
                 print("⚠ " + r["message"])
                 sys.exit(1)
-            print(t("{n} correction(s) proposed.", n=r["proposed"]))
-            show(p, read(p.id))
+            print(t("{n} correction(s) proposed.", n=r["proposed"]) + f" ({r['cost']:.2f} $)")
+            for i in read(p.id)["items"][-r["proposed"]:] if r["proposed"] else []:
+                print(f"\n  {i['id']}  {i['old']}\n            -> {i['new'] or t('line removed, or step ticked')}"
+                      f"\n            {i['reason']}\n            {t('source:')} {i['source']['file']}")
         else:
             print(t("Exploring {name}: a few minutes, {n} $ at most", name=p.name, n=pm.cfg().get("explore_budget", 1)),
                   flush=True)
