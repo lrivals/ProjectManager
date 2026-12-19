@@ -128,6 +128,7 @@ is an estimate, shown as such.
 | Monday morning, computer on | `pm weekly`: review, priorities, plan of the week (**sonnet**) | a few thousand tokens |
 | Friday from 5 pm, computer on | `pm slides`: one deck per project that moved (**sonnet**, needs pdflatex) | a few thousand tokens per project |
 | Each night from 2 am | exploration of up to 3 active projects that moved (**sonnet**, read-only) | a few cents per project |
+| Then | check of up to 3 cards that changed the most since their last check: only lines the project's files contradict, proposed as *cards to correct*; busy projects too (read-only) | a few cents per card |
 
 Components only talk through files: `state/events.jsonl` (append-only log) and `state/pending/<project>.json`
 (activity not summarized yet). If the AI is unreachable nothing is lost: the report waits and the scan tries again.
@@ -217,6 +218,7 @@ pm job add -p <id> --colab --hours 4 "training on Colab"    # followed, not laun
 | `model_session` / `model_weekly` | haiku / sonnet | Models of the reports and of the weekly review |
 | `agent_model`, `agent_mode`, `agent_budget`, `agent_max` | opus, auto, 10, 3 | Orchestrator defaults |
 | `explore_model`, `explore_budget`, `explore_max`, `explore_auto` | sonnet, 1, 3, true | Night exploration |
+| `check_max`, `check_budget` | 3, 0.3 | Night check of the cards: how many (0: none), dollar ceiling per card |
 | `explore_quota` | 0.70 | Share of the weekly quota automation may use |
 | `pace_auto`, `pace_push`, `pace_release` | true, false, 6 | Autonomous projects |
 | `compute_active`, `compute_idle`, `compute_idle_minutes` | 0.6, 0.9, 15 | Share of the machine heavy jobs may take while you work, while you are away, and when you count as away |
@@ -241,6 +243,7 @@ pm status --brief                 # ranking + next steps
 pm show <id>                      # a project's card
 pm start <id> / pm end <id>       # a session outside Claude Code (editor, LaTeX…), reported at the end
 pm explore <id>                   # look for what comes next (--show, --accept ID, --reject ID, --decide ID "choice")
+pm explore <id> --check           # only look for lines of the card that the project's files contradict
 pm brief <id>                     # explain the open decisions
 pm report <id> "What was done" --milestone "..." --done "step" --step "new step @ai" --unblock "..."
 pm log <id> DECISION "Text"

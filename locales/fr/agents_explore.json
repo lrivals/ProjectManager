@@ -145,5 +145,8 @@
  "File too large: open it from your editor.": "Fichier trop gros : ouvre-le depuis ton éditeur.",
  "Talks about this step": "Parle de cette étape",
  "The session report says: “{claim}”": "Le compte rendu de séance dit : « {claim} »",
- "the session report of {date}": "le compte rendu de séance du {date}"
+ "the session report of {date}": "le compte rendu de séance du {date}",
+ "A check of {name} is already running.": "Une vérification de {name} est déjà en cours.",
+ "Checking the card of {name}: a minute or two, {n} $ at most": "Vérification de la fiche de {name} : une à deux minutes, {n} $ au plus",
+ "{n} correction(s) proposed.": "{n} correction(s) proposée(s)."
 }

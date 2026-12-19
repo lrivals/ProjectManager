@@ -17,6 +17,7 @@ Quick use:
     pm status [--brief]           every project, ranked
     pm show <id>                  a project's card
     pm explore <id>|--all         look for the next steps (--show, --accept, --reject, --decide)
+    pm explore <id> --check       only look for lines of the card that the project's files contradict
     pm start <id> / pm end <id>   manual session (outside Claude Code)
     pm log <id> DECISION "text"   add an event to the timeline
     pm report <id> "summary" [--milestone|--decision|--added "..."] [--progress N]
@@ -110,6 +111,8 @@ DEFAULT_CONFIG = {
     "explore_max": 3,
     "explore_quota": 0.70,         # weekly ceiling for automation, 100 % in the last hours before the reset
     "explore_auto": True,
+    "check_max": 3,                # night check of the cards: how many, and ceiling per card (dollars)
+    "check_budget": 0.3,
     "notifications": True,
     "check_network": True,
     "compute_active": 0.6,         # share of threads and memory jobs may take while you work…
@@ -1315,7 +1318,8 @@ def catch_up():
         with lock():
             jsave(STATE / "auto.json", {**jload(STATE / "auto.json", {}), "slides": time.time()})
         detach("slides-auto", week)
-    if cfg()["explore_auto"] and n.hour >= 2 and auto.get("explore") != today():
+    night = (auto.get("explore"), jload(STATE / "checks.json", {}).get("day"))      # exploration, check of the cards
+    if cfg()["explore_auto"] and n.hour >= 2 and any(day != today() for day in night):
         detach("explore-auto")
     import pm_agents                            # the queue moves on even if a watcher crashed
     pm_agents.advance_queue()
