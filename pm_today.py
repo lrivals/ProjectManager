@@ -15,8 +15,10 @@ from pm_i18n import t
 MAX_CHANGES = 25       # uncommitted files beyond which we warn
 
 
-def today(projects=None, runs=None, live=None):
+def today(projects=None, runs=None, live=None, jobs=None):
+    import pm_compute
     projects = projects if projects is not None else pm.projects_data()
+    jobs = jobs if jobs is not None else pm_compute.all_jobs()
     runs = runs if runs is not None else ag.all_runs()
     live = live if live is not None else pm.sessions()
     repos = pm.jload(pm.STATE / "repos.json", {})
@@ -39,6 +41,14 @@ def today(projects=None, runs=None, live=None):
             if not a["done"]:
                 for_you.append({"key": f"s:{r['id']}:{i}", "kind": "followup", "run": r["id"], "i": i, **who,
                                 "title": a["text"]})
+    for j in jobs:
+        who = {"project": j["project"], "name": names.get(j["project"], j["name"])}
+        if j["status"] == "approval":
+            for_you.append({"key": f"j:{j['id']}", "kind": "job", "job": j["id"], **who, "title": j["cmd"][:160],
+                            "detail": t("Asked by an agent: {res}.", res=pm_compute.resources(j)), "status": "approval"})
+        elif j["status"] in ("running", "queued"):
+            running.append({"kind": "job", "job": j["id"], **who, "title": j["cmd"][:160], "start": j["start"],
+                            "status": j["status"], "why": j.get("why", "")})
     sids = {r["sid"] for r in runs}
     for pid, ses in live.items():
         running += [{"kind": "session", "project": pid, "name": names.get(pid, pid), "start": s["start"]}
@@ -119,7 +129,7 @@ def today(projects=None, runs=None, live=None):
             check.append({"key": f"cr:{pid}", "kind": "report", **who, "title": t("Session report failing"),
                           "detail": f.get("error", "")})
 
-    K = ("question", "decision", "pr", "followup", "step")     # same priority: what is settled in one click first
+    K = ("question", "job", "decision", "pr", "followup", "step")     # same priority: what is settled in one click first
     for_you.sort(key=lambda x: (x["kind"] != "question", x.get("due") or "9", rank.get(x["project"], 99), K.index(x["kind"])))
     ready.sort(key=lambda x: (x["busy"], x.get("due") or "9", rank.get(x["project"], 99), "SML".find(x["size"] or "M")))
     C = {"correction": 0, "report": 1, "proposal": 2, "tracking": 3, "repo": 4, "triage": 5}
@@ -139,7 +149,7 @@ def show(n=6):
                 print(f"  - {line(x)}")
 
     kind = {"question": t("answer the agent"), "decision": t("decide"), "followup": t("an agent's follow-up"),
-            "pr": t("review the PR")}
+            "pr": t("review the PR"), "job": t("approve the job (`pm job approve`)")}
     block(t("FOR YOU"), j["for_you"], lambda x: f"[{x['project']}] " + (f"{kind[x['kind']]}: " if x["kind"] in kind else "")
           + x["title"] + size.get(x.get("size"), "") + (t(" — before {d}", d=x["due"]) if x.get("due") else "")
           + (f" → {' / '.join(x['options'])}" if x.get("options") else "") + (f" [{x['id']}]" if x.get("id") else ""))
@@ -147,7 +157,8 @@ def show(n=6):
           + (t(" — proposal {id}", id=x["id"]) if x["origin"] == "proposal" else ""))
     block(t("RUNNING"), j["running"], lambda x: f"[{x['project']}] " + {
         "run": t("queued agent") if x.get("status") == "queued" else t("agent"), "session": t("open session"),
-        "explore": t("exploration"), "brief": t("explaining the decisions")}[x["kind"]]
+        "explore": t("exploration"), "brief": t("explaining the decisions"),
+        "job": t("queued job") if x.get("status") == "queued" else t("job")}[x["kind"]]
         + (f": {x['title']}" if x.get("title") else ""))
     block(t("WAITING"), j["waiting"], lambda g: t("{cause}: {n} step(s), ", cause=g["cause"], n=len(g["items"]))
           + ", ".join(dict.fromkeys(i["project"] for i in g["items"])))

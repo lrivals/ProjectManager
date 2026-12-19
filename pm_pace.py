@@ -31,6 +31,8 @@ tracking documents. First finish what is started (unmerged branch, red CI, PR to
 next step that can be done without {user}: no hardware, no sudo, no key or account to create. Carry it through with \
 its tests, then commit{push_short}.
 
+Heavy computations (training, benchmark: more than ~10 minutes or more than 4 threads) go through `pm job add` as CLAUDE.local.md explains, never run directly; do not wait for them.
+
 If nothing useful can be done without {user}, do not invent work: write “{nothing}” and why in your final message.
 {focus}
 Open steps of the project card:

@@ -31,6 +31,7 @@ import urllib.request
 import pm
 import pm_agents as ag
 import pm_brief
+import pm_compute
 import pm_explore
 import pm_today
 import pm_tracking
@@ -40,7 +41,7 @@ from pm_i18n import canon, t, word
 CONF, STATE = pm.STATE / "telegram.json", pm.STATE / "telegram-state.json"
 VALIDITY = 48 * 3600              # seconds: an old button no longer does anything
 CHOICE = re.compile(r"\b(tranch|choisi|decid|fixer|arbitr|clarifi|choose|choice|pick|select|settle)")
-ALIASES = {"/jour": "/today", "/lancer": "/launch", "/projets": "/projects", "/verifier": "/check",
+ALIASES = {"/taches": "/jobs", "/calculs": "/jobs", "/jour": "/today", "/lancer": "/launch", "/projets": "/projects", "/verifier": "/check",
            "/attente": "/waiting", "/explorer": "/explore", "/reglages": "/settings", "/aide": "/help"}
 
 
@@ -60,6 +61,7 @@ def help_text():
 /explore: look for what comes next
 /mission project text: hand over a free mission
 /journal: latest reports
+/jobs: heavy jobs, the queue and when each one should start
 /settings: model and ceiling of the agents
 
 To answer an agent or a question: reply to the message concerned.""")
@@ -70,7 +72,7 @@ def commands():
             ("launch", t("Hand steps to agents")), ("agents", t("Follow, review, answer")),
             ("projects", t("Cards, steps, priorities")), ("check", t("Cards and proposals to validate")),
             ("waiting", t("What is blocked")), ("explore", t("Look for what comes next")),
-            ("journal", t("Latest reports")), ("settings", t("Model and ceiling of the agents")),
+            ("journal", t("Latest reports")), ("jobs", t("Heavy jobs and their queue")), ("settings", t("Model and ceiling of the agents")),
             ("help", t("Every command"))]
 
 
@@ -218,7 +220,8 @@ class Bot:
     def kinds(self):
         return {"decision": t("decision"), "question": t("an agent's question"), "followup": t("left by an agent"),
                 "pr": t("PR to review"), "correction": t("card to correct"), "proposal": t("proposed"),
-                "triage": t("to sort"), "report": t("session report"), "repo": t("repository"), "tracking": t("progress")}
+                "triage": t("to sort"), "report": t("session report"), "repo": t("repository"), "tracking": t("progress"),
+                "job": t("job to approve")}
 
     def block(self, name, start=0):
         xs, hidden = self.elements("for_you" if name == "decisions" else name)
@@ -298,6 +301,8 @@ class Bot:
                                       choice="accept"),
                               self.ui(t("Leave it"), "proposal", t("Card left as is."), project=pid, id=x["id"],
                                       choice="reject")]])
+        if k == "job":
+            return self.job(x["job"])
         if k == "followup":
             return self.say(head, [[self.ui(t("Done"), "followup", t("Marked as done."), run=x["run"], i=x["i"], done=True),
                                     self.button(t("See the agent"), "run", run=x["run"])]], {"run": x["run"]})
@@ -561,6 +566,48 @@ class Bot:
                                                       f"   {esc(self.title(r), 120)}" for n, r in enumerate(runs, 1)),
                  self.numbers([{"run": r["id"]} for r in runs], "run"))
 
+    # ─────────── heavy jobs ───────────
+    def job_line(self, j, f=None):
+        f, when = f or {}, ""
+        if j["status"] == "running":
+            when = t("since {h}", h=pm_compute.clock(j["start"])) + (t(", end {e}", e=pm_compute.clock(f["end"])) if f.get("end") else "")
+        elif j["status"] == "queued":
+            when = t("start {s}", s=pm_compute.clock(f["start"])) if f.get("start") else t("start unknown")
+        return (f"<b>{esc(j['name'], 50)}</b>: {pm_compute.status_label(j['status'])}"
+                + (f", {esc(when, 60)}" if when else "") + f"\n   <code>{esc(j['cmd'], 120)}</code>\n   "
+                + esc(pm_compute.resources(j), 80))
+
+    def jobs(self):
+        P, v = self.shown(), pm_compute.view()
+        m = v["machine"]
+        live = [j for j in v["jobs"] if j["status"] in pm_compute.LIVE]
+        mine = [j for j in live if j["project"] in P]
+        lines = [t("<b>Machine</b>: processor {l}, memory {f} free. {why}: jobs may take {s}.", l=f"{m['load']:.0%}",
+                   f=pm_compute.size(m["ram_free"]), why=esc(m["why"].capitalize(), 80), s=f"{m['share']:.0%}")]
+        lines += [f"{n}. " + self.job_line(j, j.get("forecast")) for n, j in enumerate(mine[:8], 1)]
+        if not live:
+            lines.append(t("No job queued or running."))
+        if len(live) > len(mine):
+            lines.append(t("{n} more on projects hidden here: see them on the computer.", n=len(live) - len(mine)))
+        self.say("\n\n".join(lines), self.numbers([{"job": j["id"]} for j in mine[:8]], "job"))
+
+    def job(self, jid):
+        j = pm_compute.load_job(jid)
+        if j["project"] not in self.shown():
+            raise ag.Refused(t("This project is hidden in Telegram: see it on the computer."))
+        f = next((x.get("forecast") for x in pm_compute.view()["jobs"] if x["id"] == jid), None)
+        b = []
+        if j["status"] == "approval":
+            b.append(self.ui(t("Approve"), "job-approve", t("Approved: the job leaves as soon as it fits."), job=jid))
+        if j["status"] in pm_compute.LIVE:
+            b.append(self.ui(t("Refuse") if j["status"] == "approval" else t("Stop") if j["status"] == "running"
+                             else t("Remove from the queue"), "job-stop", t("Done."), job=jid))
+        why = f"\n<i>{esc(j['why'], 200)}</i>" if j.get("why") and j["status"] == "queued" else ""
+        msg = f"\n{esc(j['message'], 300)}" if j.get("message") else ""
+        log = esc(pm_compute.tail(jid, 12), 1500) if j["kind"] == "local" and j["status"] not in ("approval", "queued") else ""
+        self.say(self.job_line(j, f) + why + msg + (f"\n\n<pre>{log}</pre>" if log else "")
+                 + (f"\n\n<i>{t('Asked by an agent.')}</i>" if j.get("by") else ""), [b] if b else ())
+
     def title(self, r):
         return r["mission"] or " ; ".join(pm_tracking.parse(x)["title"] for x in r["steps"])
 
@@ -765,7 +812,7 @@ class Bot:
             "decision": lambda: self.decision(a["project"], a["id"]), "explore": lambda: self.explore(a["project"]),
             "proposed": lambda: self.see(f"p:{a['id']}"), "all": self.explore_all,
             "decide": lambda: self.conclude({"project": a["project"], "id": a["id"]}, a["choice"]),
-            "run": lambda: self.run(a["run"]), "changes": lambda: self.changes(a["run"]),
+            "run": lambda: self.run(a["run"]), "job": lambda: self.job(a["job"]), "changes": lambda: self.changes(a["run"]),
             "diff": lambda: self.changes(a["run"], True),
             "stop": lambda: self.do("stop", t("Stop requested."), run=a["run"]),
             "followup": lambda: self.do("followup", t("Marked as done."), run=a["run"], i=a["i"], done=True),
@@ -804,7 +851,7 @@ class Bot:
         cmds = {
             "/today": self.today, "/launch": lambda: self.block("ready"), "/agents": self.agents, "/journal": self.journal,
             "/decisions": lambda: self.block("decisions"), "/check": lambda: self.block("check"),
-            "/waiting": lambda: self.block("waiting"), "/settings": self.agent_settings,
+            "/waiting": lambda: self.block("waiting"), "/settings": self.agent_settings, "/jobs": self.jobs,
             "/projects": lambda: self.card(rest) if rest else self.projects(),
             "/explore": lambda: self.explore(rest) if rest else self.choose_exploration(),
             **{x: lambda: self.say(help_text()) for x in ("/start", "/help")}}
@@ -850,6 +897,21 @@ class Bot:
                     self.notify(self.say, t("An agent of a hidden project is {s}. See it on the computer.",
                                             s=ag.status_label(r["status"])))
                 self.state["runs"][r["id"]], changed = key[r["id"]], True        # after sending: an outage retries
+        jobs, seen = pm_compute.all_jobs(), self.state.setdefault("jobs", None)
+        if seen is None:                         # first time: the past jobs are not news
+            self.state["jobs"] = {j["id"]: j["status"] for j in jobs}
+            changed = True
+        else:
+            for j in jobs[:50]:
+                if seen.get(j["id"]) == j["status"]:
+                    continue
+                if j["status"] in ("approval", "done", "failed", "interrupted"):
+                    if j["project"] in P:
+                        self.notify(self.job, j["id"])
+                    else:
+                        self.notify(self.say, t("A job of a hidden project is {s}. See it on the computer.",
+                                                s=pm_compute.status_label(j["status"])))
+                seen[j["id"]], changed = j["status"], True
         for p in P.values():
             x = pm_explore.read(p.id)
             if x.get("end") and x["end"] != self.state["explore"].get(p.id) and x.get("state") != "running":

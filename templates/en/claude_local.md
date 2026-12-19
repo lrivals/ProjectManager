@@ -23,6 +23,17 @@ sending: {user} only) or `@{wait}(cause)` (hardware, a third party's answer).
 See the card: `pm show {id}`. Only state what is done and checked; `--progress N` only if justified.
 Write between double quotes, without `$` or backticks.
 
+**Heavy computations** (training, benchmark, sweep: more than ~10 minutes or more than 4 threads): never run them
+directly, queue them so that projects do not fight over the machine. Do not wait for the end: note the job's identifier
+in your report, and read the result in a later session (`pm job log <job>`).
+
+```bash
+{pm} job add -p {id} --cpus 8 --ram 12 --hours 3 -- python train.py --epochs 50
+```
+
+Options: `--cpus` (threads), `--ram` (GB), `--gpu`, `--hours` (estimated duration, for the forecast), `--folder`. A job
+runs in this project's folder, with these limits enforced; `pm jobs` shows the queue and when each job should start.
+
 **Conflicts**
 - Never edit ProjectManager's `projects/`, `reports/` or `state/` by hand: go through `pm`, which takes a lock and
   re-reads the card before writing. Several sessions can therefore report at the same time.
