@@ -23,6 +23,17 @@ envoi : {user} seul) ou `@{wait}(cause)` (matériel, réponse d'un tiers).
 Voir la fiche : `pm show {id}`. N'indiquer que ce qui est fait et vérifié ; `--avancement N` seulement s'il se justifie.
 Écrire entre guillemets doubles, sans `$` ni accent grave.
 
+**Calculs lourds** (entraînement, benchmark, balayage : plus de ~10 minutes ou plus de 4 threads) : ne jamais les lancer
+directement, les mettre en file pour que les projets ne se disputent pas la machine. Ne pas attendre la fin : noter
+l'identifiant de la tâche dans le report, et lire le résultat dans une session suivante (`pm job log <tâche>`).
+
+```bash
+{pm} job add -p {id} --cpus 8 --ram 12 --hours 3 -- python train.py --epochs 50
+```
+
+Options : `--cpus` (threads), `--ram` (Go), `--gpu`, `--hours` (durée estimée, pour la prévision), `--folder`. La tâche
+tourne dans le dossier de ce projet, avec ces limites imposées ; `pm jobs` montre la file et quand chaque tâche partira.
+
 **Conflits**
 - Ne jamais éditer à la main `projects/`, `reports/` ou `state/` de ProjectManager : passer par `pm`, qui pose un
   verrou et relit la fiche avant d'écrire. Plusieurs sessions peuvent donc reporter en même temps.

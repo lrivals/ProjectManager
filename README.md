@@ -64,6 +64,7 @@ Open `pm ui`. The **Today** page is enough most days. Without a browser, `pm now
 | A project | Tick, add, type or hand over a step; explore; change status, priority, due date; record an event; repositories and PRs |
 | Timeline | Every project over time, from one month to the whole history |
 | Agents | Follow an orchestrator and its subagents live, answer it, stop it, resume it in a terminal |
+| Machine | Load, memory, GPU, use per project; the queue of heavy jobs and when each one should start |
 | Journal | Session reports, weekly reviews, priorities |
 
 Shortcuts: `Ctrl K` go to, `/` search, `N` launch an agent, `Ctrl Enter` send an answer.
@@ -156,12 +157,38 @@ repositories has no agent and the quota allows it, an agent resumes the work the
 pushes only if you set `"pace_push": true`. The weekly-quota ceiling (`explore_quota`, 70 % by default, 100 % in the
 last `pace_release` hours before the reset) applies to every automatic call. `pm pace` shows where things stand.
 
+## Heavy computations
+
+Trainings, benchmarks and sweeps from several projects would fight over the machine. Put them in a queue instead:
+
+```bash
+pm machine                                  # load, memory, GPU, disk, which project uses what
+pm job add -p <id> --cpus 8 --ram 12 --hours 3 -- python train.py --epochs 50
+pm jobs                                     # the queue, and when each job should start and end
+pm job stop|approve|first|retry|log <job>   # the last 4 characters of the identifier are enough
+pm job add -p <id> --colab --hours 4 "training on Colab"    # followed, not launched
+```
+
+- A job starts as soon as it fits in the share of the machine left to jobs: `compute_active` (60 %) of the threads and
+  memory while you work, `compute_idle` (90 %) when you are away (no keyboard or mouse for `compute_idle_minutes`, no
+  Claude Code session open). Jobs leave in the order of their projects' priority scores.
+- A smaller job may pass a big one that does not fit yet, unless the big one has waited `compute_starve_hours` or was
+  put first (`pm job first`).
+- Each job runs in a systemd user scope (`CPUQuota`, `MemoryMax`, no swap): it cannot take more than it declared. When
+  you come back, running jobs are slowed down to the active share; memory is never taken back. Without a systemd user
+  session, jobs only run under `nice`.
+- `--hours` is an estimate: it feeds the forecast (assumed away from 23 h to 8 h), not a time limit.
+- Agents are told to queue their heavy computations rather than run them. A job asked by an agent waits for your
+  approval (Today page, Telegram, `pm job approve`), unless the project is `autonomy: full`; it may then take at most
+  `compute_agent_share` (75 %) of the machine.
+- `--gpu` needs a working NVIDIA driver (`nvidia-smi`); one GPU job at a time.
+
 ## Telegram (optional)
 
 `pm telegram` links a bot in two minutes: create one with @BotFather, paste its token, send the code shown.
 
-`/today`, `/decisions`, `/launch`, `/agents`, `/projects`, `/check`, `/waiting`, `/explore`, `/journal`, `/settings`,
-`/mission <project> <text>`. Every launch asks for a confirmation that shows what goes to the agent.
+`/today`, `/decisions`, `/launch`, `/agents`, `/projects`, `/check`, `/waiting`, `/explore`, `/journal`, `/jobs`,
+`/settings`, `/mission <project> <text>`. Every launch asks for a confirmation that shows what goes to the agent.
 
 - The computer polls Telegram: no port is opened. When the computer is off, nothing answers.
 - Only your account is listened to. Whoever takes over your Telegram account can launch agents on your computer:
@@ -184,6 +211,8 @@ last `pace_release` hours before the reset) applies to every automatic call. `pm
 | `explore_model`, `explore_budget`, `explore_max`, `explore_auto` | sonnet, 1, 3, true | Night exploration |
 | `explore_quota` | 0.70 | Share of the weekly quota automation may use |
 | `pace_auto`, `pace_push`, `pace_release` | true, false, 6 | Autonomous projects |
+| `compute_active`, `compute_idle`, `compute_idle_minutes` | 0.6, 0.9, 15 | Share of the machine heavy jobs may take while you work, while you are away, and when you count as away |
+| `compute_starve_hours`, `compute_ram_margin_gb`, `compute_agent_share` | 6, 4, 0.75 | Wait after which nothing passes ahead of a job; memory always left free; ceiling of a job asked by an agent |
 | `editor` | `code` | Command that opens a folder in your editor |
 | `ui_port` | 8765 | Port of the interface |
 
@@ -203,6 +232,7 @@ pm undo <id>                      # restore the previous version of the card (30
 pm new <id> "Name" path/to/folder
 pm agent <id> "Mission" --mode analysis   # --model, --budget, --worktree, --folder, --after
 pm agents / pm agent-reply <run> "..." / pm agent-stop <run>
+pm machine / pm jobs / pm job add -p <id> --cpus 8 --ram 12 --hours 3 -- <command>
 pm weekly / pm slides / pm pace / pm summarize --all
 pm ui [--stop]                    # the interface
 ```

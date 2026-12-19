@@ -32,6 +32,7 @@ from urllib.parse import parse_qs, urlparse
 import pm
 import pm_agents as ag
 import pm_brief
+import pm_compute
 import pm_docs
 import pm_explore
 import pm_today
@@ -77,7 +78,11 @@ def state():
         e = pm_explore.read(p.id)
         d["explore"] = {k: e.get(k) for k in ("state", "end", "message", "summary", "cost")} if e.get("state") else None
     runs = [{k: v for k, v in r.items() if k not in ("pid", "cwd")} for r in every[:200]]
-    return {"projects": projects, "runs": runs, "today": pm_today.today(projects, every, live),
+    with contextlib.suppress(Exception):        # a job whose watcher died, a place that freed up
+        pm_compute.tick()
+    jobs = pm_compute.all_jobs()
+    return {"projects": projects, "runs": runs, "today": pm_today.today(projects, every, live, jobs),
+            "jobs": [pm_compute.light(j) for j in jobs[:100]],
             "quota": pm.jload(ag.QUOTA, None), "date": pm.today(),
             "defaults": {"model": c["agent_model"], "mode": ag.MODE_ALIASES.get(c["agent_mode"], c["agent_mode"]),
                          "budget": c["agent_budget"], "max": c["agent_max"], "models": ag.MODELS}}
@@ -322,6 +327,9 @@ ACTIONS = {
     "stop": lambda d: {"id": ag.stop(str(d.get("run")))["id"]},
     "go": lambda d: {"queued": ag.go_anyway(str(d.get("run")))["status"] == "queued"},
     "terminal": lambda d: ag.open_terminal(str(d.get("run"))),
+    **{f"job-{k}": (lambda f: lambda d: {"id": f(pm_compute.find_job(str(d.get("job") or "")))["id"]})(f)
+       for k, f in (("approve", pm_compute.approve), ("stop", pm_compute.stop), ("first", pm_compute.first),
+                    ("done", pm_compute.done), ("retry", pm_compute.retry))},
 }
 
 
@@ -409,6 +417,10 @@ class Handler(BaseHTTPRequestHandler):
                 s = state()
                 v = hashlib.sha1(json.dumps(s, sort_keys=True).encode()).hexdigest()
                 return self.send(200, {"v": v} if v == q.get("v") else {"v": v, **s})
+            if u.path == "/api/machine":
+                return self.send(200, pm_compute.view())
+            if u.path == "/api/job-log":
+                return self.send(200, {"log": pm_compute.tail(pm_compute.find_job(q.get("job", "")), 200)})
             if u.path == "/api/journal":
                 return self.send(200, journal())
             if u.path == "/api/repos":
