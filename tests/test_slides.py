@@ -122,13 +122,21 @@ class Slides(unittest.TestCase):
                 with open(cmd[cmd.index("--files-from-raw") + 1]) as f:
                     sent.extend(f.read().split())
                 return mock.Mock(returncode=0, stderr="")
-            return mock.Mock(returncode=0, stdout=json.dumps({"ID": "abc"}))
+            return mock.Mock(returncode=0, stdout=json.dumps([{"Name": "2026-W50", "ID": "old"}, {"Name": week, "ID": "abc"}]))
         with mock.patch.object(pm, "cfg", return_value={**pm.cfg(), "slides_drive": "gdrive:Decks/"}), \
                 mock.patch.object(pm_slides.shutil, "which", return_value="/usr/bin/rclone"), \
                 mock.patch.object(pm_slides.subprocess, "run", side_effect=run):
             url, err = pm_slides.upload(week, [{"project": "demo", "drive": True}, {"project": "secret", "drive": False}])
         self.assertEqual((url, err), ("https://drive.google.com/drive/folders/abc", ""))
         self.assertEqual(sorted(sent), ["demo.html", "demo.pdf", "demo.tex"])
+
+    def test_paused_without_work_did_not_move(self):
+        p = pm.get_project("demo")
+        start, end = dt.date(2026, 12, 12), dt.date(2026, 12, 18)
+        self.assertIsNotNone(pm_slides.activity(p, start, end, []))
+        p.meta["status"] = "paused"
+        self.assertIsNone(pm_slides.activity(p, start, end, []))
+        self.assertIsNotNone(pm_slides.activity(p, start, end, [{"project": "demo"}]))
 
     def test_drive_field_of_the_card(self):
         p = pm.get_project("demo")

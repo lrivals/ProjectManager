@@ -134,8 +134,8 @@ def activity(p, start, end, runs):
     ev = [e for e in tl if d0 <= e["date"][:10] <= d1]
     cm = commits(p, start, end)
     rp = [r for r in runs if r.get("project") == p.id]
-    if not (ev or cm or rp):
-        return None
+    if not (ev or cm or rp) or (p.meta.get("status") == "paused" and not (cm or rp)):
+        return None                         # a project put on hold without any work did not move
     return {"events": ev, "before": [e for e in tl if e["date"][:10] < d0][-5:], "commits": cm, "runs": rp}
 
 
@@ -563,10 +563,10 @@ def upload(week, decks):
                            capture_output=True, text=True, errors="replace", timeout=600)
         if r.returncode:
             return "", " ".join(r.stderr.split())[-300:]
-        info = subprocess.run(["rclone", "lsjson", "--stat", f"{remote}/{week}"], capture_output=True, text=True,
-                              errors="replace", timeout=120)
-        with contextlib.suppress(ValueError, AttributeError):
-            fid = json.loads(info.stdout).get("ID")
+        info = subprocess.run(["rclone", "lsjson", "--dirs-only", remote], capture_output=True, text=True,
+                              errors="replace", timeout=120)          # the folder's ID shows in its parent's listing
+        with contextlib.suppress(ValueError, AttributeError, TypeError):
+            fid = next((x.get("ID") for x in json.loads(info.stdout) if x.get("Name") == week), None)
             if fid:
                 return f"https://drive.google.com/drive/folders/{fid}", ""
         return f"{remote}/{week}", ""
