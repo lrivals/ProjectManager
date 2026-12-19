@@ -445,9 +445,42 @@ def still_valid(p, old, new):
             ok = card_line(p, i["old"]) and not any(i["old"] == n.get("old") for n in new)
         else:
             ok = not any(close(label(i), s) for s in (taken if i["kind"] == "step" else taken[:len(new)]))
-        if ok and time.time() - i["ts"] < 14 * 86400 and check_source(p, i["source"]):
+        if ok and time.time() - i["ts"] < 14 * 86400 and (i["source"].get("report") or check_source(p, i["source"])):
             out.append(i)
     return out[-10:]
+
+
+def from_report(p, done=(), unblocked=()):
+    """A session report says a step is done or a blocker lifted, but quotes no single line of the card: propose the
+    closest line, which the user confirms. What has no close line is only logged."""
+    found, lost = [], {"done": [], "unblocked": []}
+    with _lock(p.id):
+        state = _state(p.id)
+        p.load()
+        for claim, key, sec in [(x, "done", "steps") for x in done] + [(x, "unblocked", "blockers") for x in unblocked]:
+            lines = [x for x in p.sections.get(sec, "").splitlines() if unbullet(x) and (
+                sec != "steps" or (m := pm_tracking.BOX.match(x)) and m.group(1) == " ")]
+            ranked = sorted(((pm_tracking.likeness(claim, unbullet(x)), x) for x in lines), reverse=True)
+            best, old = ranked[0] if ranked else (0, "")
+            if best < 0.5 or len(ranked) > 1 and ranked[1][0] > best - 0.15 or any(
+                    i["kind"] == "correction" and i["old"] == old and not i["new"] for i in state["items"] + found):
+                lost[key].append(claim)
+                continue
+            claim = one_line(claim, 200)
+            found.append({"id": secrets.token_hex(4), "kind": "correction", "status": "proposed", "ts": time.time(),
+                          "section": sec, "old": old, "new": "",
+                          "reason": t("The session report says: “{claim}”", claim=claim),
+                          "source": {"file": t("the session report of {date}", date=pm.today()), "excerpt": claim,
+                                     "report": pm.today()}})
+        if found:
+            state["items"] = state["items"][-(MAX_ITEMS - len(found)):] + found
+            _save(p.id, state)
+    if any(lost.values()):
+        pm.emit("summary_unmatched", p.id, **lost)
+    if found:
+        pm.emit("summary_correction", p.id, n=len(found))
+        pm.render()
+    return found
 
 
 # ───────────────────────────── state on disk ─────────────────────────────

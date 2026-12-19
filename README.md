@@ -132,6 +132,11 @@ is an estimate, shown as such.
 Components only talk through files: `state/events.jsonl` (append-only log) and `state/pending/<project>.json`
 (activity not summarized yet). If the AI is unreachable nothing is lost: the report waits and the scan tries again.
 
+The report writer sees every open step of the card and the project's autonomy. It only ticks a step or lifts a
+blocker that it quotes word for word; when it names one that matches no single line, the closest line comes to you as
+a *card to correct* (Today page, Telegram), and nothing changes until you confirm. A claim with no close line is
+logged as `summary_unmatched`.
+
 `pm docs` writes a block in each project's `CLAUDE.local.md` (excluded from git locally, never committed). Only the
 text between the `pm:begin` and `pm:end` markers is regenerated.
 
@@ -216,8 +221,15 @@ pm job add -p <id> --colab --hours 4 "training on Colab"    # followed, not laun
 | `pace_auto`, `pace_push`, `pace_release` | true, false, 6 | Autonomous projects |
 | `compute_active`, `compute_idle`, `compute_idle_minutes` | 0.6, 0.9, 15 | Share of the machine heavy jobs may take while you work, while you are away, and when you count as away |
 | `compute_starve_hours`, `compute_ram_margin_gb`, `compute_agent_share` | 6, 4, 0.75 | Wait after which nothing passes ahead of a job; memory always left free; ceiling of a job asked by an agent |
+| `slides_drive` | empty | rclone destination of the Friday decks, e.g. `gdrive:ProjectManager-Slides` |
 | `editor` | `code` | Command that opens a folder in your editor |
 | `ui_port` | 8765 | Port of the interface |
+| `notifications` | true | Desktop notifications through `notify-send` |
+| `auto_summarize` | true | Write the session report as soon as a session ends (false: only `pm summarize`) |
+| `llm_cmd` | `["claude", "-p", "--model", "{model}"]` | Command of the short AI calls (reports, weekly review) |
+| `check_network` | true | Test that the API answers before an AI call, so that an outage does not count as a failure |
+| `ignore_dirs`, `ignore_ext` | environments, builds, data, archives… / binaries, weights, logs | What the activity scan and the document search skip |
+| `max_walk_files` | 30000 | Files walked at most per folder outside git (the scan logs `walk_truncated` when it stops) |
 
 After changing the language, run `pm docs` and `pm install` to rewrite the instructions in the new language.
 
@@ -226,6 +238,8 @@ After changing the language, run `pm docs` and `pm install` to rewrite the instr
 ```bash
 pm now                            # for you, ready to launch, waiting, to check
 pm status --brief                 # ranking + next steps
+pm show <id>                      # a project's card
+pm start <id> / pm end <id>       # a session outside Claude Code (editor, LaTeX…), reported at the end
 pm explore <id>                   # look for what comes next (--show, --accept ID, --reject ID, --decide ID "choice")
 pm brief <id>                     # explain the open decisions
 pm report <id> "What was done" --milestone "..." --done "step" --step "new step @ai" --unblock "..."
@@ -238,6 +252,8 @@ pm agents / pm agent-reply <run> "..." / pm agent-stop <run>
 pm machine / pm jobs / pm job add -p <id> --cpus 8 --ram 12 --hours 3 -- <command>
 pm weekly / pm slides / pm pace / pm summarize --all
 pm ui [--stop]                    # the interface
+pm render                         # regenerate dashboard.html
+pm set-claude /path/to/claude     # when the hooks and the cron do not find `claude`
 ```
 
 Inside Claude Code, `/pm` gives the most useful actions and a plan for the day.
@@ -256,7 +272,7 @@ commit or push containing one of them.
 ## Tests
 
 ```bash
-python3 -m unittest discover tests      # ~150 tests, a fake `claude`, no network, no real data
+python3 -m unittest discover tests      # ~190 tests, a fake `claude`, no network, no real data
 python3 tools/i18n_keys.py fr           # strings missing from the French catalog (should print {})
 ```
 

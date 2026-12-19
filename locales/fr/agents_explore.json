@@ -143,5 +143,7 @@
  "Quoted by the explorer": "Cité par l'explorateur",
  "Only PDFs and images open this way.": "Seuls les PDF et les images s'ouvrent ainsi.",
  "File too large: open it from your editor.": "Fichier trop gros : ouvre-le depuis ton éditeur.",
- "Talks about this step": "Parle de cette étape"
+ "Talks about this step": "Parle de cette étape",
+ "The session report says: “{claim}”": "Le compte rendu de séance dit : « {claim} »",
+ "the session report of {date}": "le compte rendu de séance du {date}"
 }

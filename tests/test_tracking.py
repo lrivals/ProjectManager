@@ -186,6 +186,47 @@ class Reports(unittest.TestCase):
         self.assertEqual([x["done"] for x in e], [i == 3 for i in range(8)] + [False])
         self.assertEqual(e[8]["who"], "me")
 
+    def test_long_card_keeps_every_open_step(self):
+        p = project([f"Old work item number {i} with a rather long description of what was done" for i in range(60)])
+        p.sections["steps"] = p.sections["steps"].replace("[ ]", "[x]") + "\n- [ ] Very last open step @ai"
+        p.save()
+        prompt = self.summarize(p, {"report": "x"}).call_args.args[0]
+        self.assertIn("Very last open step", prompt)
+        self.assertIn("54 older ticked steps not shown", prompt)
+        self.assertIn("number 59", prompt)
+        self.assertNotIn("number 53 ", prompt)
+        self.assertNotIn("full autonomy", prompt)
+        p.update(autonomy="full")
+        self.assertIn("full autonomy", self.summarize(p, {"report": "x"}).call_args.args[0])
+
+    def test_unquoted_step_becomes_a_correction(self):
+        import pm_explore
+        p = project(["Merge the branch lot/4-b of the database @me", "Merge the branch lot/4-a of the database @me",
+                     "Write the conclusion chapter @me"])
+        p.sections["blockers"] = "- Waiting for the GPU driver"
+        p.save()
+        self.summarize(p, {"report": "x", "done": ["lot 4-b merged into the database branch", "Unrelated thing"],
+                           "unblocked": ["The GPU driver is installed"]})
+        self.assertFalse(any(e["done"] for e in pm_tracking.steps(pm.Project(p.id))))     # nothing changed alone
+        items = pm_explore._state(p.id)["items"]
+        self.assertEqual([(i["section"], i["old"]) for i in items],
+                         [("steps", "- [ ] Merge the branch lot/4-b of the database @me"),
+                          ("blockers", "- Waiting for the GPU driver")])
+        self.assertEqual(events("summary_unmatched", p.id)[-1]["done"], ["Unrelated thing"])
+        self.assertEqual(len(pm_explore.still_valid(pm.Project(p.id), items, [])), 2)      # no file to check: kept
+        self.summarize(p, {"report": "x", "done": ["lot 4-b merged into the database branch"]})
+        self.assertEqual(len(pm_explore._state(p.id)["items"]), 2)                         # not proposed twice
+        pm_explore.decide(p.id, items[0]["id"], "accept")
+        pm_explore.decide(p.id, items[1]["id"], "accept")
+        q = pm.Project(p.id)
+        self.assertEqual([e["title"] for e in pm_tracking.steps(q) if e["done"]], ["Merge the branch lot/4-b of the database"])
+        self.assertNotIn("GPU", q.sections.get("blockers", ""))
+
+    def test_likeness(self):
+        self.assertEqual(pm_tracking.likeness("Merge lot 4-a", "Merge lot 4-b"), 0)
+        self.assertEqual(pm_tracking.likeness("Run sprint 3 tests", "Run sprint 4 tests"), 0)
+        self.assertGreaterEqual(pm_tracking.likeness("Relire et fusionner la branche A6 @toi", "branche A6 relue et fusionnée"), 0.5)
+
     def test_odd_answers(self):
         p = project(["A"])
         self.summarize(p, {"report": "ok", "done": "A", "new": [None, 3, {"x": 1}], "state": "text", "unblocked": None})

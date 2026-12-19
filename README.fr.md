@@ -90,6 +90,16 @@ s'applique à toute l'automatisation.
 `/waiting`, `/explore`, `/journal`, `/jobs`, `/settings`, `/mission` (les anciennes commandes `/jour`, `/lancer`… marchent
 aussi). Les messages d'un bot passent en clair chez Telegram : `pm set <id> telegram non` masque un projet.
 
+## Confidentialité
+
+Tout reste sur ton ordinateur, sauf ce que tu envoies à Anthropic par Claude Code (fiches, extraits d'activité,
+fichiers lus par les agents) et, si tu l'actives, à Telegram. Les agents de l'explorateur et des briefs sont en
+lecture seule, enfermés dans le dossier du projet.
+
+**Tu travailles sur un fork public ?** `python3 tools/privacy_check.py --init` dresse la liste de tes mots privés
+(noms de projets, personnes, ton nom, ton dossier personnel) dans ton dossier de données, et `--install` ajoute des
+hooks git locaux qui refusent tout commit ou push qui en contient un.
+
 ## Réglages, commandes, tests
 
 Les réglages, la liste complète des commandes et le fonctionnement interne sont décrits dans le

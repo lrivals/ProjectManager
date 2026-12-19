@@ -83,5 +83,6 @@
  "AI OK ({n} tokens)": "IA OK ({n} tokens)",
  "AI unreachable: {err}": "IA injoignable : {err}",
  "Unknown command: {cmd}. `pm help`.": "Commande inconnue : {cmd}. `pm help`.",
- "Data folder remembered: {home}. Run `pm init` again to go on.": "Dossier des données mémorisé : {home}. Relance `pm init` pour continuer."
+ "Data folder remembered: {home}. Run `pm init` again to go on.": "Dossier des données mémorisé : {home}. Relance `pm init` pour continuer.",
+ "({n} older ticked steps not shown)": "({n} étapes cochées plus anciennes non affichées)"
 }
