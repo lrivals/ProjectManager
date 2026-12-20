@@ -24,6 +24,7 @@ class Fake(unittest.TestCase):
         tg.STATE.unlink(missing_ok=True)
         self.sent, self.outage = [], None
         self.bot = tg.Bot({"token": "SECRET", "bot": "b", "user": 7, "chat": 7}, self.api)
+        self.bot.state["morning"] = pm.today()     # between 8 am and noon the summary would come last and hide the rest
 
     def api(self, method, **k):
         if self.outage and method == "sendMessage":
