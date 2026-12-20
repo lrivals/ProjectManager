@@ -39,7 +39,8 @@ dossier local.
 ## Prérequis
 
 **Linux**, **Python 3.9+**, **git**, et le **CLI Claude Code** (`claude`) installé et connecté. En option : `gh`,
-`notify-send`, un émulateur de terminal, un compte Telegram.
+`notify-send`, un émulateur de terminal, un compte Telegram, `pdflatex` avec les paquets TeX Live usuels (decks et
+articles : `tikz`, `adjustbox`, `microtype`, `hyperref` ; sans lui, le `.tex` est quand même écrit).
 
 ## Installation
 
@@ -121,8 +122,10 @@ aussi). Les messages d'un bot passent en clair chez Telegram : `pm set <id> tele
 ## Confidentialité
 
 Tout reste sur ton ordinateur, sauf ce que tu envoies à Anthropic par Claude Code (fiches, extraits d'activité,
-fichiers lus par les agents) et, si tu l'actives, à Telegram. Les agents de l'explorateur et des briefs sont en
-lecture seule, enfermés dans le dossier du projet.
+fichiers lus par les agents) et, si tu l'actives, à Telegram. Les agents de l'explorateur, de l'audit, des articles
+et des briefs sont en lecture seule, enfermés dans le dossier du projet. L'audit nomme les fichiers qui ressemblent à
+des secrets (`.env`, clés) sans les ouvrir. Audits et articles sont écrits dans ton dossier de données
+(`state/audits/`, `articles/`), jamais dans le projet ; Telegram n'envoie pas le PDF d'une fiche en `drive: non`.
 
 **Tu travailles sur un fork public ?** `python3 tools/privacy_check.py --init` dresse la liste de tes mots privés
 (noms de projets, personnes, ton nom, ton dossier personnel) dans ton dossier de données, et `--install` ajoute des

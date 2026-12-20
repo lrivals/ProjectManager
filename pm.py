@@ -10,6 +10,9 @@ Principle: COLLECTING is deterministic (zero tokens); the AI is called once per 
     Render    (deterministic)      ->  dashboard.html
     Interface (pm_ui.py)           ->  browse, edit, launch agents
     Agents    (pm_agents.py)       ->  Claude orchestrators inside projects, state/runs/
+    Read-only (pm_explore.py)      ->  next steps and card checks, state/proposals/
+              (pm_audit.py)        ->  audit + 10x improvement plan, state/audits/
+              (pm_article.py)      ->  LaTeX articles of a project, articles/<id>/
 
 Quick use:
     pm init                       first run: language, projects folder, discover your projects

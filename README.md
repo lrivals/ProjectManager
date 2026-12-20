@@ -46,7 +46,8 @@ Python standard library only. No database, no server to host: everything is Mark
 - **Claude Code CLI** (`claude`), installed and logged in. ProjectManager calls it with `claude -p`; the cost of the
   automatic reports is small (a Haiku call per session), agents and explorations use your subscription or API budget.
 - Optional: `gh` (pull requests and CI status), `notify-send` (desktop notifications), a terminal emulator (to resume
-  an agent's session by hand), a Telegram account.
+  an agent's session by hand), a Telegram account, `pdflatex` with the usual TeX Live packages (Friday decks and
+  articles: `tikz`, `adjustbox`, `microtype`, `hyperref`; without it the `.tex` is still written).
 
 ## Installation
 
@@ -266,8 +267,10 @@ pm job add -p <id> --colab --hours 4 "training on Colab"    # followed, not laun
 
 `pm telegram` links a bot in two minutes: create one with @BotFather, paste its token, send the code shown.
 
-`/today`, `/decisions`, `/launch`, `/agents`, `/projects`, `/check`, `/waiting`, `/explore`, `/journal`, `/jobs`,
-`/settings`, `/mission <project> <text>`. Every launch asks for a confirmation that shows what goes to the agent.
+`/today`, `/decisions`, `/launch`, `/agents`, `/projects`, `/check`, `/waiting`, `/explore`, `/audit`, `/article`,
+`/journal`, `/jobs`, `/settings`, `/mission <project> <text>`. Every launch asks for a confirmation that shows what goes
+to the agent. A finished audit arrives with its score, the 10x lever and one button per plan step; a finished article
+arrives as its PDF, except for a card with `drive: no`, whose PDF stays on the computer.
 
 - The computer polls Telegram: no port is opened. When the computer is off, nothing answers.
 - Only your account is listened to. Whoever takes over your Telegram account can launch agents on your computer:
@@ -338,8 +341,10 @@ Inside Claude Code, `/pm` gives the most useful actions and a plan for the day.
 ## Privacy
 
 Everything stays on your computer, except what you send to Anthropic through Claude Code (cards, activity excerpts,
-files the agents read) and, if you enable it, to Telegram. Agents launched by the explorer and the brief writer are
-read-only and locked inside the project folder; they never open other projects' cards. Session transcripts are only
+files the agents read) and, if you enable it, to Telegram. Agents launched by the explorer, the audit, the article
+writer and the brief writer are read-only and locked inside the project folder; they never open other projects' cards.
+The audit names files that look secret (`.env`, keys) without opening them. Audits and articles are written in your
+data folder (`state/audits/`, `articles/`), never in the project, and nothing uploads them. Session transcripts are only
 summarized into the project whose files were written.
 
 **Working on a public fork?** `python3 tools/privacy_check.py --init` builds a list of your private words (project
@@ -349,7 +354,7 @@ commit or push containing one of them.
 ## Tests
 
 ```bash
-python3 -m unittest discover tests      # ~190 tests, a fake `claude`, no network, no real data
+python3 -m unittest discover tests      # ~210 tests, a fake `claude`, no network, no real data
 python3 tools/i18n_keys.py fr           # strings missing from the French catalog (should print {})
 ```
 
