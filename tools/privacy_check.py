@@ -64,8 +64,8 @@ def tree():
     items = [(f, git("show", f"HEAD:{f}")) for f in git("ls-tree", "-r", "--name-only", "HEAD").splitlines()
              if not SKIP.search(f)]
     items += [("(file name)", "\n".join(git("ls-tree", "-r", "--name-only", "HEAD").splitlines()))]
-    upstream = git("rev-parse", "--abbrev-ref", "@{u}").strip()
-    items.append(("(commit messages)", git("log", "--format=%an %ae%n%B", f"{upstream}..HEAD" if upstream else "HEAD")))
+    # only what the remotes do not have yet: a new branch must not be judged on commits already published
+    items.append(("(commit messages)", git("log", "--format=%an %ae%n%B", "HEAD", "--not", "--remotes")))
     return items
 
 
