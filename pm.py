@@ -20,7 +20,7 @@ Quick use:
     pm now                        what is waiting for you, what an agent can do, what is blocked
     pm status [--brief]           every project, ranked
     pm show <id>                  a project's card
-    pm explore <id>|--all         look for the next steps (--show, --accept, --reject, --decide)
+    pm explore <id>|--all         prepare the plan: questions, then tasks (--show, --accept, --reject, --decide)
     pm explore <id> --check       only look for lines of the card that the project's files contradict
     pm audit [id] [--show|--force|--json]   audit + improvement plan: scores, findings, the 10x lever
     pm article [id] [--kind report|paper] [--lang en|fr] [--force|--show|--open]   LaTeX article (.tex + .pdf)
