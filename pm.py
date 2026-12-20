@@ -13,6 +13,7 @@ Principle: COLLECTING is deterministic (zero tokens); the AI is called once per 
     Read-only (pm_explore.py)      ->  next steps and card checks, state/proposals/
               (pm_audit.py)        ->  audit + 10x improvement plan, state/audits/
               (pm_article.py)      ->  LaTeX articles of a project, articles/<id>/
+    Path      (pm_story.py)        ->  a few simple words per node of the timeline, state/story/
 
 Quick use:
     pm init                       first run: language, projects folder, discover your projects
@@ -25,6 +26,7 @@ Quick use:
     pm article [id] [--kind report|paper] [--lang en|fr] [--force|--show|--open]   LaTeX article (.tex + .pdf)
     pm start <id> / pm end <id>   manual session (outside Claude Code)
     pm log <id> DECISION "text"   add an event to the timeline
+    pm story [id] [--show]        name the nodes of the projects' paths in simple words (small model, cached)
     pm report <id> "summary" [--milestone|--decision|--added "..."] [--progress N]
               [--state "..."] [--stale "..."] [--done "step"] [--step "..."] [--blocker "..."] [--unblock "..."]
     pm docs                       (re)write the CLAUDE.local.md instructions in the projects
@@ -95,6 +97,8 @@ DEFAULT_CONFIG = {
     "docs_root": str(Path.home()),  # relative project paths start here
     "idle_minutes": 60,            # inactivity that closes an inferred session
     "model_session": "haiku",      # end-of-session report
+    "story_model": "",             # words of the projects' paths ("" = model_session); story_auto: named during the scan
+    "story_auto": True,
     "model_weekly": "sonnet",      # weekly review + priorities
     "llm_cmd": ["claude", "-p", "--model", "{model}"],
     "auto_summarize": True,
@@ -1344,6 +1348,9 @@ def catch_up():
     night = (auto.get("explore"), jload(STATE / "checks.json", {}).get("day"))      # exploration, check of the cards
     if cfg()["explore_auto"] and n.hour >= 2 and any(day != today() for day in night):
         detach("explore-auto")
+    import pm_story                             # words of the paths: only when the timelines got new nodes
+    if cfg().get("story_auto", True) and cfg()["auto_summarize"] and pm_story.due() and quota_ok() and online():
+        detach("story", "--auto")
     import pm_agents                            # the queue moves on even if a watcher crashed
     pm_agents.advance_queue()
     with contextlib.suppress(Exception):        # heavy jobs: start what fits, even if every watcher died
@@ -1813,16 +1820,18 @@ def render():
 
 def projects_data():
     import pm_brief
+    import pm_story
     data, live = [], sessions()
     for p in all_projects():
         summaries = pm_brief.summaries(p.id)
+        tl = p.timeline()
         data.append({
             "id": p.id, "name": p.name, "status": p.meta.get("status", ""), "progress": p.progress(),
             "priority": p.meta.get("priority", ""), "due": p.meta.get("due", ""),
             "collab": p.meta.get("collaborators", ""), "last": p.meta.get("last_activity", ""),
             "since": p.meta.get("since", ""), "score": score(p), "sections": p.sections,
             "steps": [{**e, "summary": summaries.get(pm_tracking.normal(e["title"]), "")} for e in pm_tracking.steps(p)],
-            "measure": pm_tracking.measure(p), "timeline": p.timeline(), "live": p.id in live,
+            "measure": pm_tracking.measure(p), "timeline": tl, "live": p.id in live, "story": pm_story.labels(p, tl),
         })
     return data
 
@@ -1963,6 +1972,9 @@ def main(argv):
     elif cmd == "brief":
         import pm_brief
         pm_brief.cli(a)
+    elif cmd == "story":
+        import pm_story
+        pm_story.cli(a)
     elif cmd == "telegram":
         import pm_telegram
         pm_telegram.cli(a)

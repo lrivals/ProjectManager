@@ -75,7 +75,7 @@ Open `pm ui`. The **Today** page is enough most days. Without a browser, `pm now
 |---|---|
 | Today | Answer agents, decide, tick steps and launch several agents at once, see what is blocked or needs checking |
 | Projects | Gallery or table, search, filters |
-| A project | Tick, add, type or hand over a step; explore; change status, priority, due date; record an event; repositories and PRs |
+| A project | Its **path**: milestones on a line through time, each decision and addition linked to the next milestone, every node named in a few simple words; tick, add, type or hand over a step; explore; change status, priority, due date; record an event; repositories and PRs |
 | Timeline | Every project over time, from one month to the whole history |
 | Agents | Follow an orchestrator and its subagents live, answer it, stop it, resume it in a terminal |
 | Machine | Load, memory, GPU, use per project; the queue of heavy jobs and when each one should start |
@@ -141,6 +141,7 @@ is an estimate, shown as such.
 | Each night from 2 am | exploration of up to 3 active projects that moved (**sonnet**, read-only) | a few cents per project |
 | On demand | `pm audit`: scores, findings, the 10x lever and a ranked plan (**sonnet**, read-only); reused while nothing changed | a few cents to `audit_budget` |
 | On demand | `pm article`: a LaTeX report or article draft, compiled with pdflatex (**sonnet**, read-only) | up to `article_budget` |
+| The scan, when a timeline got new events | `pm story`: a few simple words per node of the projects' paths (**haiku**, one call for every project, kept until the node changes) | a few hundred tokens |
 | Then | check of up to 3 cards that changed the most since their last check: only lines the project's files contradict, proposed as *cards to correct*; busy projects too (read-only) | a few cents per card |
 
 ### Architecture
@@ -153,6 +154,9 @@ flowchart LR
   end
   E --> W["Report writer<br/>claude -p, haiku"]
   W --> K[("PROJECT.md<br/>one card per project")]
+  W --> TL[("timeline.md")]
+  TL --> ST["pm story<br/>haiku, cached"]
+  ST --> SS[("state/story/")]
   subgraph read["Read-only agents (claude -p: Read, Grep, Glob)"]
     X["pm explore"]
     A["pm audit"]
@@ -166,6 +170,7 @@ flowchart LR
   P -->|"your click"| K
   P --> G["pm agent<br/>orchestrators"]
   K --> U["pm ui · Telegram · dashboard · Friday decks"]
+  SS -->|"words of the path"| U
 ```
 
 | Module | Role |
@@ -176,6 +181,7 @@ flowchart LR
 | `pm_audit.py` | Measured facts, audit, improvement plan |
 | `pm_article.py` | Articles: digest, checked sections, LaTeX layout |
 | `pm_brief.py` | Decision briefs |
+| `pm_story.py` | A project's path: one node per day and type of event, named in a few simple words, cached by fingerprint |
 | `pm_agents.py`, `pm_pace.py`, `pm_compute.py` | Orchestrators, autonomous rhythm and quota, queue of heavy jobs |
 | `pm_slides.py` | Friday decks; its LaTeX helpers (escaping, TikZ diagrams, pdflatex) serve the articles too |
 | `pm_ui.py` + `ui.html`, `pm_telegram.py`, `pm_today.py` | Interface, bot, the "Today" page |
@@ -289,6 +295,7 @@ arrives as its PDF, except for a card with `drive: no`, whose PDF stays on the c
 | `docs_root` | `~` | Where relative project paths start |
 | `idle_minutes` | 60 | Silence that closes an inferred session |
 | `model_session` / `model_weekly` | haiku / sonnet | Models of the reports and of the weekly review |
+| `story_model`, `story_auto` | empty (= `model_session`), true | Words of the projects' paths: model, and whether the scan names new nodes |
 | `agent_model`, `agent_mode`, `agent_budget`, `agent_max` | opus, auto, 10, 3 | Orchestrator defaults |
 | `explore_model`, `explore_budget`, `explore_max`, `explore_auto` | sonnet, 1, 3, true | Night exploration |
 | `audit_model`, `audit_budget` | empty (= `explore_model`), 1.5 | Audit, on demand only: model and dollar ceiling |
@@ -322,6 +329,7 @@ pm explore <id> --check           # only look for lines of the card that the pro
 pm audit [id]                     # audit + improvement plan, the 10x lever first (--show, --force, --json)
 pm article [id] --kind paper      # LaTeX article (.tex + .pdf): report (default) or paper; --lang, --show, --open
 pm brief <id>                     # explain the open decisions
+pm story [id]                     # name the nodes of the paths in simple words (--show to read them)
 pm report <id> "What was done" --milestone "..." --done "step" --step "new step @ai" --unblock "..."
 pm log <id> DECISION "Text"
 pm set <id> priority 1            # also: status, due, progress, tracking, autonomy, telegram, drive
