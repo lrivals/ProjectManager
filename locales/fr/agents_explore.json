@@ -49,7 +49,7 @@
  "No network: Claude's API is unreachable. Run the exploration again once online.": "Pas de réseau : l'API de Claude est injoignable. Relance l'exploration une fois en ligne.",
  "The subscription's usage limit is reached. Try again after it resets.": "Limite d'usage de l'abonnement atteinte. Réessaie après sa remise à zéro.",
  "Claude stopped: {msg}": "Claude s'est arrêté : {msg}",
- "Ceiling of {n} $ reached before the end (explore_budget, config.json).": "Plafond de {n} $ atteint avant la fin (explore_budget, config.json).",
+ "Ceiling of {n} $ reached before the end ({key}, config.json).": "Plafond de {n} $ atteint avant la fin ({key}, config.json).",
  "Unreadable answer: Claude did not return the requested JSON.": "Réponse illisible : Claude n'a pas rendu le JSON demandé.",
  "Claude is not logged in on this computer. Run `claude` in a terminal to log in again.": "Claude n'est pas connecté sur ce PC. Lance `claude` dans un terminal pour te reconnecter.",
  "exploration finished": "exploration terminée",

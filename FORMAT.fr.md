@@ -16,6 +16,7 @@ priorite: <1 (la plus haute) … 5, ou vide : calculée>
 echeance: <AAAA-MM-JJ, facultatif>
 telegram: <facultatif ; non = jamais montré ni lançable dans Telegram>
 autonomie: <facultatif ; libre | collaboratif | toi>
+drive: <facultatif ; non = son deck du vendredi reste sur cet ordinateur, et Telegram n'envoie jamais ses articles>
 collaborateurs: <Nom (rôle); Nom (rôle)>, ou solo
 chemins: <chemin relatif à docs_root; autre chemin>
 depuis: <AAAA-MM-JJ, première trace>

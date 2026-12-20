@@ -539,8 +539,9 @@ def launch(p):
     if not folders(p):
         raise Refused(t("No existing folder for {name}. Fix `paths` in its card.", name=p.name))
     with _lock(p.id):                              # the launched process waits for this lock before writing its state
-        if read(p.id).get("state") == "running":
-            raise Refused(t("An exploration of {name} is already running.", name=p.name))
+        import pm_audit
+        if read(p.id).get("state") == "running" or pm_audit.running(p.id):
+            raise Refused(t("An exploration or an audit of {name} is already running.", name=p.name))
         c = subprocess.Popen([sys.executable, str(pm.CODE / "pm.py"), "explore-run", p.id], cwd=str(pm.HOME),
                              env=ag.clean_env(PM_INTERNAL="1", PM_HOME=str(pm.HOME)), stdin=subprocess.DEVNULL,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
@@ -578,12 +579,12 @@ def _kill(c):
             c.wait(5)
 
 
-def _cause(res, err, code):
-    """Why the call failed, in one readable sentence."""
+def _cause(res, err, code, setting="explore_budget"):
+    """Why the call failed, in one readable sentence. `setting`: the key of config.json that set the ceiling."""
     sub, txt = str(res.get("subtype")), " ".join(f"{res.get('result') or ''} {err}".split())
     if "budget" in sub:
-        return t("Ceiling of {n} $ reached before the end (explore_budget, config.json).",
-                 n=pm.cfg().get("explore_budget", 1))
+        return t("Ceiling of {n} $ reached before the end ({key}, config.json).",
+                 n=pm.cfg().get(setting, 1), key=setting)
     if "structured_output" in sub:
         return t("Unreadable answer: Claude did not return the requested JSON.")
     if re.search(r"EAI_AGAIN|ENOTFOUND|ECONN|ETIMEDOUT|getaddrinfo|fetch failed|network|connection error|"
@@ -602,7 +603,8 @@ def _json(s):
     return None
 
 
-def call(p, mission=None, schema_=None, system=None, keys=tuple(LIMITS), budget=None):
+def call(p, mission=None, schema_=None, system=None, keys=tuple(LIMITS), budget=None, model=None,
+         setting="explore_budget"):
     """(answer or None, cost, cause of failure). `keys`: lists expected in the answer. `budget`: ceiling in dollars."""
     roots = folders(p)
     if not roots:
@@ -610,7 +612,7 @@ def call(p, mission=None, schema_=None, system=None, keys=tuple(LIMITS), budget=
     if not pm.online():
         return None, 0.0, t(OFFLINE)
     mission = mission or digest(p) + "\n\n=== END OF DIGEST\nCheck the real state in the files, then return your proposals."
-    c = subprocess.Popen(command(roots, pm.cfg().get("explore_model", "sonnet"), schema_, system, budget), cwd=str(roots[0]),
+    c = subprocess.Popen(command(roots, model or pm.cfg().get("explore_model", "sonnet"), schema_, system, budget), cwd=str(roots[0]),
                          env=ag.clean_env(PM_INTERNAL="1"), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                          stderr=subprocess.PIPE, start_new_session=True)
     out, err, expired = b"", b"", False
@@ -644,7 +646,7 @@ def call(p, mission=None, schema_=None, system=None, keys=tuple(LIMITS), budget=
         return None, cost, t("No answer within {n} minutes: exploration stopped.", n=TIMEOUT // 60)
     if res and not res.get("is_error") and not c.returncode and "error" not in str(res.get("subtype")):
         return None, cost, t("Unreadable answer: Claude did not return the requested JSON.")
-    return None, cost, _cause(res, err.decode("utf-8", "replace"), c.returncode)
+    return None, cost, _cause(res, err.decode("utf-8", "replace"), c.returncode, setting)
 
 
 def run(pid):
@@ -929,7 +931,7 @@ def check(pid):
         rep, cost, cause = call(p, check_digest(p) + "\n\n=== END OF DIGEST\nCheck the card in the files.",
                                 _object(corrections=schema()["properties"]["corrections"]),
                                 CHECK_INSTRUCTIONS.format(user=pm.user(), language=LANGUAGES[lang()]),
-                                ("corrections",), pm.cfg().get("check_budget", 0.3))
+                                ("corrections",), pm.cfg().get("check_budget", 0.3), setting="check_budget")
         new = []
         if not cause:
             with _lock(pid):                       # re-read: an exploration or the user may have written meanwhile

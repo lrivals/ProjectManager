@@ -18,6 +18,14 @@ chaque jour ce qui t'attend, ce qu'un agent peut faire seul, et ce qui est bloqu
   compte rendu qui nomme une étape sans pouvoir la citer propose la ligne la plus proche au lieu de deviner.
 - **Fiches de décision.** Pour une étape qui attend ton choix : l'enjeu, les options, leurs conséquences, un conseil
   quand les faits le permettent, avec les sources.
+- **Audit et plan 10x.** `pm audit <id>` (ou le bouton *Audit*, `/audit` dans Telegram, `/pm-boost` dans Claude
+  Code) note un projet sur huit axes, architecture et documentation comprises, trouve ce qui le freine et planifie les
+  quelques changements qui multiplieraient son avancement, le plus gros levier d'abord. Chaque constat et chaque étape
+  cite un fichier ; les étapes du plan arrivent en propositions, prêtes à confier à un agent. Rien n'est redépensé tant
+  que le projet n'a pas changé.
+- **Articles en LaTeX.** `pm article <id>` rédige un rapport technique, ou avec `--kind paper` un brouillon d'article
+  scientifique, à partir des fichiers du projet : `.tex` + `.pdf`, schémas, sources en annexe. Ce que les fichiers ne
+  disent pas reste une case *à compléter* visible, jamais une invention.
 - **Orchestrateurs.** Lance une session Claude Code sans écran sur un projet, depuis le navigateur ou Telegram. Mets
   des agents à la suite l'un de l'autre.
 - **Bilan du lundi et decks du vendredi** : chaque projet qui a avancé a son deck (10 pages au plus, Beamer `.tex` +
@@ -31,7 +39,8 @@ dossier local.
 ## Prérequis
 
 **Linux**, **Python 3.9+**, **git**, et le **CLI Claude Code** (`claude`) installé et connecté. En option : `gh`,
-`notify-send`, un émulateur de terminal, un compte Telegram.
+`notify-send`, un émulateur de terminal, un compte Telegram, `pdflatex` avec les paquets TeX Live usuels (decks et
+articles : `tikz`, `adjustbox`, `microtype`, `hyperref` ; sans lui, le `.tex` est quand même écrit).
 
 ## Installation
 
@@ -81,6 +90,23 @@ systemd utilisateur qui lui impose ce qu'elle a déclaré ; à ton retour, les t
 mettent leurs calculs lourds en file ; une tâche demandée par un agent attend ton accord, sauf en `autonomie: libre`.
 Détails et réglages `compute_*` : [README anglais](README.md#heavy-computations).
 
+## Audit et articles
+
+```bash
+pm audit <id>                    # notes, constats, levier 10x, plan ; gratuit si rien n'a changé (--force pour refaire)
+pm explore <id> --accepter ID    # garder une étape du plan (ou depuis l'interface, ou Telegram)
+pm article <id>                  # rapport technique .tex + .pdf dans <dossier de données>/articles/<id>/
+pm article <id> --kind paper --lang en   # brouillon d'article scientifique, en anglais
+pm article <id> --ouvrir         # ouvrir le dernier PDF
+```
+
+L'audit mesure d'abord sans IA ce qu'un programme peut garantir (structure des dossiers, points d'entrée, plus gros
+fichiers source, tests, CI, dépendances, plan du README, guides et schémas, fichiers lourds ou sensibles, état git),
+puis un seul appel en lecture seule note les huit axes (cap, architecture, code, vérification, documentation,
+reproductibilité, façon de travailler, risques), décrit l'architecture telle qu'il l'a comprise et classe le plan par
+gain sur effort. L'article réutilise ces faits et cette carte de l'architecture. Fonctionnement détaillé et schéma de
+l'architecture de ProjectManager : [README anglais](README.md#architecture).
+
 ## Agents, rythme et Telegram
 
 Un orchestrateur travaille en mode `auto`, `edit` (édition) ou `analysis` (analyse), éventuellement dans une copie
@@ -90,14 +116,16 @@ quota le permet ; il ne pousse que si `"pace_push": true`. Le plafond hebdomadai
 s'applique à toute l'automatisation.
 
 `pm telegram` relie un bot (@BotFather) : `/today`, `/decisions`, `/launch`, `/agents`, `/projects`, `/check`,
-`/waiting`, `/explore`, `/journal`, `/jobs`, `/settings`, `/mission` (les anciennes commandes `/jour`, `/lancer`… marchent
+`/waiting`, `/explore`, `/audit`, `/article`, `/journal`, `/jobs`, `/settings`, `/mission` (les anciennes commandes `/jour`, `/lancer`… marchent
 aussi). Les messages d'un bot passent en clair chez Telegram : `pm set <id> telegram non` masque un projet.
 
 ## Confidentialité
 
 Tout reste sur ton ordinateur, sauf ce que tu envoies à Anthropic par Claude Code (fiches, extraits d'activité,
-fichiers lus par les agents) et, si tu l'actives, à Telegram. Les agents de l'explorateur et des briefs sont en
-lecture seule, enfermés dans le dossier du projet.
+fichiers lus par les agents) et, si tu l'actives, à Telegram. Les agents de l'explorateur, de l'audit, des articles
+et des briefs sont en lecture seule, enfermés dans le dossier du projet. L'audit nomme les fichiers qui ressemblent à
+des secrets (`.env`, clés) sans les ouvrir. Audits et articles sont écrits dans ton dossier de données
+(`state/audits/`, `articles/`), jamais dans le projet ; Telegram n'envoie pas le PDF d'une fiche en `drive: non`.
 
 **Tu travailles sur un fork public ?** `python3 tools/privacy_check.py --init` dresse la liste de tes mots privés
 (noms de projets, personnes, ton nom, ton dossier personnel) dans ton dossier de données, et `--install` ajoute des

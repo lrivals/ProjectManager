@@ -10,6 +10,9 @@ Principle: COLLECTING is deterministic (zero tokens); the AI is called once per 
     Render    (deterministic)      ->  dashboard.html
     Interface (pm_ui.py)           ->  browse, edit, launch agents
     Agents    (pm_agents.py)       ->  Claude orchestrators inside projects, state/runs/
+    Read-only (pm_explore.py)      ->  next steps and card checks, state/proposals/
+              (pm_audit.py)        ->  audit + 10x improvement plan, state/audits/
+              (pm_article.py)      ->  LaTeX articles of a project, articles/<id>/
 
 Quick use:
     pm init                       first run: language, projects folder, discover your projects
@@ -18,6 +21,8 @@ Quick use:
     pm show <id>                  a project's card
     pm explore <id>|--all         look for the next steps (--show, --accept, --reject, --decide)
     pm explore <id> --check       only look for lines of the card that the project's files contradict
+    pm audit [id] [--show|--force|--json]   audit + improvement plan: scores, findings, the 10x lever
+    pm article [id] [--kind report|paper] [--lang en|fr] [--force|--show|--open]   LaTeX article (.tex + .pdf)
     pm start <id> / pm end <id>   manual session (outside Claude Code)
     pm log <id> DECISION "text"   add an event to the timeline
     pm report <id> "summary" [--milestone|--decision|--added "..."] [--progress N]
@@ -113,6 +118,10 @@ DEFAULT_CONFIG = {
     "explore_auto": True,
     "check_max": 3,                # night check of the cards: how many, and ceiling per card (dollars)
     "check_budget": 0.3,
+    "audit_model": "",             # audit: model ("" = explore_model) and ceiling in dollars, on demand only
+    "audit_budget": 1.5,
+    "article_model": "",           # articles: model ("" = explore_model) and ceiling in dollars, on demand only
+    "article_budget": 2,
     "notifications": True,
     "check_network": True,
     "compute_active": 0.6,         # share of threads and memory jobs may take while you work…
@@ -1728,9 +1737,10 @@ def install():
         lst.append({"hooks": [{"type": "command", "command": f"{me} {sub}", "timeout": 30}]})
     jsave(sp, settings)
     (cc / "commands").mkdir(exist_ok=True)
-    (cc / "commands" / "pm.md").write_text(template("slash_command.md").format(PM=me, user=cfg().get("user_name") or t("the user"),
-                                             language=LANGUAGES[lang()]), encoding="utf-8")
-    rep.append(t("Claude Code: SessionStart/SessionEnd hooks + /pm command ({file})", file=sp))
+    for name, tpl in (("pm.md", "slash_command.md"), ("pm-boost.md", "slash_boost.md")):
+        (cc / "commands" / name).write_text(template(tpl).format(PM=me, user=cfg().get("user_name") or t("the user"),
+                                                                 language=LANGUAGES[lang()]), encoding="utf-8")
+    rep.append(t("Claude Code: SessionStart/SessionEnd hooks + /pm and /pm-boost commands ({file})", file=sp))
     # 2) git post-commit (except repositories with a custom hooksPath, e.g. husky)
     line = f'{me} hook-commit "$(git rev-parse --show-toplevel)" >/dev/null 2>&1 &'
     for p in all_projects():
@@ -1943,6 +1953,12 @@ def main(argv):
     elif cmd in ("explore", "explore-run", "explore-auto"):
         import pm_explore
         pm_explore.cli(cmd, a)
+    elif cmd == "article":
+        import pm_article
+        pm_article.cli(a)
+    elif cmd == "audit":
+        import pm_audit
+        pm_audit.cli(a)
     elif cmd == "show":
         p = get_project(a[0])
         print(p.card.read_text(encoding="utf-8"))

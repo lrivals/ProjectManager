@@ -8,3 +8,5 @@ Run `{PM} now`. Then, in {language} and in 15 lines at most:
 Optional argument: $ARGUMENTS (e.g. a project to detail: then read `{PM} show <id>` and `{PM} explore <id> --show`).
 If {user} approves something, apply it: `{PM} set <id> priority N`, `{PM} set <id> due YYYY-MM-DD`,
 `{PM} explore <id> --accept ID` or `{PM} explore <id> --decide ID "choice"`. Launch no agent without their agreement.
+Audit and 10x plan of a project: `/pm-boost <id>`. A LaTeX article on a project (report, or `--kind paper` for a
+scientific draft): `{PM} article <id>`, then give the PDF's path.

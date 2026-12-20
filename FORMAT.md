@@ -16,6 +16,7 @@ priority: <1 (highest) … 5, or empty: computed>
 due: <YYYY-MM-DD, optional>
 telegram: <optional; no = never shown nor launchable in Telegram>
 autonomy: <optional; full | collaborative | manual>
+drive: <optional; no = its Friday deck stays on this computer, and Telegram never sends its articles>
 collaborators: <Name (role); Name (role)>, or solo
 paths: <path relative to docs_root; another path>
 since: <YYYY-MM-DD, first trace>

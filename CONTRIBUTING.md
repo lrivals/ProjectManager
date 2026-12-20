@@ -12,6 +12,9 @@ Bug reports and pull requests are welcome.
   `DEFAULT_CONFIG` in the README's Configuration table. A test fails otherwise.
 - **Project files are read in every language.** Add a new card key, section, marker or event type to `VOCAB` in
   `pm_i18n.py`, in each language.
+- **Reuse before adding.** A new read-only AI feature goes through `pm_explore.call` (one `claude -p` restricted to
+  Read, Grep and Glob in the project's folders), checks its quotes with `check_source`, measures without AI what a
+  program can measure, and spends nothing again while the project did not change (see `pm_audit.fingerprint`).
 - **Safety first.** Agents only get the permissions their mode needs; anything that sends data outside the computer
   (push, Telegram) must stay opt-in.
 - Style: `ruff check --select F,E9` clean, lines up to ~130 characters, comments that say why rather than what.
