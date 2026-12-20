@@ -828,8 +828,14 @@ def online():
         return False
 
 
-def llm(prompt, model):
-    """Returns (text, error, tokens); text is None on failure."""
+def json_object(**fields):
+    """JSON schema of an object whose fields are all required and the only ones allowed (Claude's structured output)."""
+    return {"type": "object", "additionalProperties": False, "required": list(fields), "properties": fields}
+
+
+def llm(prompt, model, schema=None):
+    """Returns (text, error, tokens); text is None on failure. `schema`: with Claude's CLI, the answer is forced to
+    follow it (structured output) and the text is that JSON; another program only gets the prompt."""
     c = cfg()
     cmd = [a.replace("{model}", model) for a in c["llm_cmd"]]
     if not (shutil.which(cmd[0]) or os.access(cmd[0], os.X_OK)):
@@ -840,7 +846,7 @@ def llm(prompt, model):
     if Path(cmd[0]).name == "claude":
         if not online():
             return None, t("offline"), 0
-        cmd += LLM_LIGHT
+        cmd += LLM_LIGHT + (["--json-schema", json.dumps(schema, ensure_ascii=False)] if schema else [])
     try:
         r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=300,
                            cwd=str(HOME), env=dict(os.environ, PM_INTERNAL="1"))
@@ -855,7 +861,9 @@ def llm(prompt, model):
             u = d.get("usage") or {}
             tokens = sum(int(u.get(k) or 0) for k in ("input_tokens", "cache_creation_input_tokens",
                                                       "cache_read_input_tokens", "output_tokens"))
-            txt, bad = str(d.get("result") or ""), bad or bool(d.get("is_error"))
+            out = d.get("structured_output")
+            txt = json.dumps(out, ensure_ascii=False) if isinstance(out, dict) else str(d.get("result") or "")
+            bad = bad or bool(d.get("is_error"))
     if bad:
         return None, " ".join((txt.strip() or r.stderr.strip() or f"code {r.returncode}").split())[-300:], tokens
     return txt, "", tokens
@@ -873,7 +881,7 @@ def parse_json(txt):
         return None
 
 
-SUMMARY_PROMPT = """You are the writer of {user}'s ProjectManager. Answer ONLY with a JSON object. Write every text value \
+SUMMARY_PROMPT = """You are the writer of {user}'s ProjectManager. Answer with a JSON object. Write every text value \
 in {language}.
 
 CURRENT PROJECT CARD:
@@ -912,6 +920,12 @@ FULL_AUTONOMY = """
 - {user} gave this project full autonomy: reviewing, testing, merging or pushing work is @{ai}. @{me} only for what \
 is irreversible, needs the hardware, costs money or is sent to someone."""
 SUMMARY_CARD, TICKED_SHOWN = 9000, 6
+_STR, _STRS = {"type": "string"}, {"type": "array", "items": {"type": "string"}}
+_EVENT = {"type": "string", "enum": ["DECISION", "ADDED", "MILESTONE"]}
+SUMMARY_SCHEMA = json_object(
+    report=_STR, events={"type": "array", "items": json_object(type=_EVENT, text=_STR)},
+    progress={"type": ["integer", "null"]}, state={"type": ["array", "null"], "items": {"type": "string"}},
+    done=_STRS, new=_STRS, unblocked=_STRS)
 
 
 def summary_card(p):
@@ -963,7 +977,7 @@ def _summarize(pid):
         n_files=d.get("n_files", 0), files="\n".join(d["files"][:25]) or "(none)",
         notes="\n".join(d.get("notes", []))[-3000:] or "(none)",
         already="\n".join(already[-12:]) or "(nothing)", **markers())
-    txt, err, tokens = llm(prompt, cfg()["model_session"])
+    txt, err, tokens = llm(prompt, cfg()["model_session"], SUMMARY_SCHEMA)
     res = parse_json(txt)
     if not res:
         err = err or t("unreadable answer")
@@ -1595,7 +1609,7 @@ def new_project(pid, name, path, status="active"):
     return p
 
 
-DRAFT_PROMPT = """You set up a project card for {user}'s ProjectManager. Answer ONLY with a JSON object. Write every \
+DRAFT_PROMPT = """You set up a project card for {user}'s ProjectManager. Answer with a JSON object. Write every \
 text value in {language}. Use only what the material below shows; never invent people, dates or results.
 
 PROJECT FOLDER: {path}
@@ -1616,6 +1630,8 @@ Produce:
  "blockers": ["open questions or blockers seen in the material, or an empty list"],
  "events": [{{"date": "YYYY-MM-DD", "type": "MILESTONE|DECISION|ADDED", "text": "< 120 characters"}}]}}
 5 to 15 events, the most significant ones from the git log, oldest first; not a dump of commits."""
+DRAFT_SCHEMA = json_object(name=_STR, goal=_STR, state=_STRS, progress={"type": "integer"}, steps=_STRS, blockers=_STRS,
+                           events={"type": "array", "items": json_object(date=_STR, type=_EVENT, text=_STR)})
 
 
 def draft_card(p):
@@ -1629,7 +1645,7 @@ def draft_card(p):
     res = parse_json(llm(DRAFT_PROMPT.format(
         user=user(), language=LANGUAGES[lang()], path=root,
         readme=readme.read_text(encoding="utf-8", errors="replace")[:4000] if readme else "(none)",
-        log=log[:6000] or "(no commit)", files=files or "(empty)", **markers()), cfg()["model_weekly"])[0])
+        log=log[:6000] or "(no commit)", files=files or "(empty)", **markers()), cfg()["model_weekly"], DRAFT_SCHEMA)[0])
     if not res:
         return False
     with lock():

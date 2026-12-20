@@ -41,7 +41,7 @@ WHO = ("me", "ai", "wait")
 DIAGRAMS = ("flow", "before_after", "hub", "bars", "numbers")
 
 PROMPT = """You are the project manager of "{name}", one of {user}'s projects. Every Friday you present the week's \
-progress to {user} in a short deck. Write every text in {language}. Answer ONLY with a JSON object.
+progress to {user} in a short deck. Write every text in {language}. Answer with a JSON object.
 
 The deck must be understood in one minute: few words, many diagrams. No sentence over 12 words, no paragraph.
 Only what the facts below show: no invention, no figure that is not in the facts.
@@ -73,6 +73,11 @@ who: "me" = {user} decides or acts, "ai" = an agent can do it alone, "wait" = ha
 FACTS ({start} → {end})
 {facts}
 """
+_STRS, _DIAGRAM = {"type": "array", "items": {"type": "string"}}, {"type": ["object", "null"]}   # clean() checks each diagram
+SCHEMA = pm.json_object(
+    title={"type": "string"}, subtitle={"type": "string"}, context=pm.json_object(bullets=_STRS, diagram=_DIAGRAM),
+    done={"type": "array", "items": pm.json_object(title={"type": "string"}, bullets=_STRS, diagram=_DIAGRAM)},
+    next={"type": "array", "items": pm.json_object(text={"type": "string"}, who={"type": "string", "enum": list(WHO)})})
 
 
 # ───────────────────────────── the week and its facts (zero tokens) ─────────────────────────────
@@ -526,7 +531,7 @@ def make_deck(p, a, week, start, end, attempt=ATTEMPTS):
     another attempt is left, "latex_error" if pdflatex refused even the deck without diagrams."""
     out, err, _ = pm.llm(PROMPT.format(name=p.name, user=pm.user(), language=LANGUAGES[lang()], max_done=MAX_DONE,
                                        start=start, end=end, facts=facts_text(p, a)),
-                         pm.cfg().get("model_weekly", "sonnet"))
+                         pm.cfg().get("model_weekly", "sonnet"), SCHEMA)
     content = clean(pm.parse_json(out), p)
     if content is None:
         if attempt < ATTEMPTS:

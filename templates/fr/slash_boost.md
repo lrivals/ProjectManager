@@ -14,4 +14,7 @@ Projet : $ARGUMENTS (un identifiant ; vide = le projet du dossier courant).
    Pour une étape `ia` acceptée, propose de la lancer : `{PM} agent <id> "<mission de l'étape>"`, jamais sans accord.
 4. Si {user} veut présenter le projet, propose `{PM} article <id>` (rapport technique, .tex + .pdf) ou
    `{PM} article <id> --kind paper` (brouillon d'article scientifique) : il réutilise les faits de cet audit.
+5. Si `facts` indique que le projet appelle Claude (`calls a language model: Claude API` ou `Claude CLI`), propose de
+   lancer `/claude-api prompt-audit`, puis `/claude-api harness-audit`, depuis le dossier du projet : ils repèrent les
+   prompts et le code autour du modèle écrits pour d'anciens modèles, et proposent un diff.
 Ne modifie toi-même aucun fichier du projet : l'audit propose, {user} décide.

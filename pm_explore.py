@@ -125,10 +125,7 @@ def instructions():
     return INSTRUCTIONS.format(user=pm.user(), language=LANGUAGES[lang()])
 
 
-def _object(**fields):
-    return {"type": "object", "additionalProperties": False, "required": list(fields), "properties": fields}
-
-
+_object = pm.json_object
 _S = {"type": "string"}
 _SOURCE = _object(file=_S, excerpt=_S)
 

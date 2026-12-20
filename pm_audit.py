@@ -45,6 +45,11 @@ CODE = {".py", ".js", ".ts", ".tsx", ".jsx", ".c", ".h", ".cc", ".cpp", ".hpp", 
 ENTRY = re.compile(r"(^|/)(__main__\.py|main\.\w+|app\.\w+|cli\.\w+|manage\.py|server\.\w+|index\.(js|ts)|"
                    r"run\w*\.(py|sh)|train\w*\.py|Makefile|Dockerfile|top\.s?v)$", re.I)
 GUIDES = ("architecture", "design", "contributing", "changelog", "overview", "how-it-works")
+LLM = {"Claude API": re.compile(r"\b(import|from) anthropic\b|@anthropic-ai/|\bclaude_agent_sdk\b|api\.anthropic\.com"),
+       "Claude CLI": re.compile(r"""["']claude["']\s*,\s*["']-p["']|\bclaude -p\b"""),
+       "another LLM": re.compile(r"\b(import|from) (openai|mistralai|cohere)\b|google\.(generativeai|genai)\b|\bollama\b")}
+OLD_MODEL = re.compile(r"\bclaude-(instant|2|3|(opus|sonnet|haiku)-4)\b[\w.-]*")    # earlier generations, 4.x included
+LLM_READ = (300_000, 1500)                         # a source file read only below this size, at most this many files
 
 INSTRUCTIONS = """You audit a project for {user}, who runs many projects alone, and you look for what would multiply \
 its progress. Not ten percent better: what changes the pace, the reach or the risk by a whole order of magnitude. \
@@ -67,7 +72,7 @@ with the code: a documentation that contradicts the code is worse than none.
 through for weeks, an unclear goal that scatters the work, a result that cannot be reproduced, a dependency on one \
 fragile thing, a task done ten times by hand, a nearly finished piece that would unblock several others.
 
-# scores: one per axis, all six
+# scores: one per axis, all eight
 - `axis`: direction (clear goal, next milestone, priorities), architecture (modules and their boundaries, \
 dependencies, entry points, size of the pieces), code (readability, duplication, dead code), verification (tests, \
 checks, measured results), documentation (README and docs explain what it is, how it works and how to use it, and \
@@ -207,7 +212,7 @@ def facts(p):
                   f"  dependencies: {', '.join(m for m in MANIFESTS if m.lower() in base) or 'NONE declared'}; "
                   f"lock: {', '.join(m for m in LOCKS if m.lower() in base) or 'none'}",
                   f"  notebooks: {ext.get('.ipynb', 0)}; files with TODO/FIXME: {todo}"]
-        lines += _structure(names, files) + _docs(root, names)
+        lines += _structure(names, files) + _docs(root, names) + _llm(root, files)
         if heavy:
             lines.append(f"  {'tracked ' if repo else ''}files over {HEAVY // 1_000_000} MB: "
                          + ", ".join(f"{f} ({s / 1e6:.0f} MB)" for s, f in heavy[:5]))
@@ -234,6 +239,27 @@ def _structure(names, files):
     entries = [f for f in names if ENTRY.search(f) and f.count("/") <= 2]
     if entries:
         out.append("  entry points: " + ", ".join(sorted(entries, key=lambda f: (f.count("/"), f))[:8]))
+    return out
+
+
+def _llm(root, files):
+    """Which source files call a language model, and which still name a model of an earlier generation."""
+    found, old = collections.defaultdict(list), collections.defaultdict(list)
+    code = [f for f, s in files if Path(f).suffix.lower() in CODE and s < LLM_READ[0]][:LLM_READ[1]]
+    for f in code:
+        with contextlib.suppress(OSError):
+            txt = (root / f).read_text(encoding="utf-8", errors="replace")
+            for kind, rx in LLM.items():
+                if rx.search(txt):
+                    found[kind].append(f)
+            for m in sorted({m.group(0) for m in OLD_MODEL.finditer(txt)}):
+                old[m].append(f)
+    if not found:
+        return []
+    some = lambda fs: ", ".join(fs[:3]) + (f" (+{len(fs) - 3})" if len(fs) > 3 else "")  # noqa: E731
+    out = ["  calls a language model: " + "; ".join(f"{k} in {some(found[k])}" for k in LLM if k in found)]
+    if old:
+        out.append("  model ids of an earlier generation: " + "; ".join(f"{m} in {some(v)}" for m, v in sorted(old.items())))
     return out
 
 
