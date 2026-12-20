@@ -10,7 +10,8 @@ import pm_pace as pace
 
 T = 1_800_000_000.0
 H = 3600
-SETTINGS = {"pace_auto": True, "explore_quota": 0.90, "pace_release": 6, "pace_5h": 0.85, "pace_push": False}
+SETTINGS = {"pace_auto": True, "explore_quota": 0.90, "pace_release": 6, "pace_5h": 0.95, "pace_agent_5h": 0.35,
+            "pace_push": False, "pace_deadline": "", "pace_resume": "", "pace_lead": 1.5}
 
 
 def q(week, five=0.1, reset=T + 48 * H):
@@ -43,6 +44,61 @@ class Ceiling(Base):
             self.assertTrue(pm.quota_ok())
         with mock.patch.object(pm, "jload", return_value=q(0.91, reset=time.time() + 48 * H)):
             self.assertFalse(pm.quota_ok())
+
+
+class FiveHours(Base):
+    def test_room_for_the_running_agents_and_the_new_one(self):
+        self.assertTrue(pace.margin(q(0.5, five=0.55), T)[0])                 # 0.55 + 0.35 <= 0.95
+        self.assertFalse(pace.margin(q(0.5, five=0.65), T)[0])                # an agent could be cut off on its way
+        self.assertFalse(pace.margin(q(0.5, five=0.3), T, running=1)[0])      # 0.3 + 2 x 0.35 > 0.95
+
+    def test_the_window_resets_soon(self):
+        soon = q(0.5, five=0.75)
+        soon["five_hour"]["resetsAt"] = T + 20 * 60                          # a third of an hour left: 0.75 + 0.12
+        self.assertTrue(pace.margin(soon, T)[0])
+        soon["five_hour"]["resetsAt"] = T - 1                                 # already reset
+        self.assertTrue(pace.margin(q(0.5, five=0.99) | {"five_hour": soon["five_hour"]}, T)[0])
+
+
+class Deadline(Base):
+    END = pm.dt.datetime.fromtimestamp(T + 6 * H)
+
+    def setUp(self):
+        super().setUp()
+        settings = {**SETTINGS, "pace_deadline": self.END.isoformat(timespec="minutes"),
+                    "pace_resume": (self.END + pm.dt.timedelta(hours=3)).isoformat(timespec="minutes")}
+        patch = mock.patch.object(pace, "cfg", side_effect=settings.__getitem__)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_no_launch_in_the_last_hours_until_the_resume(self):
+        self.assertEqual(pace.quiet(T), "")
+        self.assertEqual(pace.quiet(T + 4 * H), "")
+        self.assertTrue(pace.quiet(T + 5 * H))                                # 1 h before the deadline
+        self.assertTrue(pace.quiet(T + 8 * H))
+        self.assertEqual(pace.quiet(T + 10 * H), "")                          # past the resume: as before
+
+    def test_jobs_must_end_before_the_deadline(self):
+        self.assertTrue(pace.job_fits({"hours": 2}, T))
+        self.assertFalse(pace.job_fits({"hours": 7}, T))
+        self.assertTrue(pace.job_fits({}, T))
+        self.assertFalse(pace.job_fits({}, T + 5 * H))                        # no estimate, too late to guess
+        self.assertTrue(pace.job_fits({"hours": 7}, T + 10 * H))
+
+    def test_stragglers_are_stopped_just_before(self):
+        runs = [{"id": "a", "status": "running", "project": "demo"},
+                {"id": "b", "status": "running", "project": "demo"}]          # b: launched by hand, not by the pace
+        state = {"/x": {"runs": ["a"]}}
+        with mock.patch.object(ag, "stop") as stop, mock.patch.object(pm, "emit"):
+            self.assertEqual(pace.stragglers(runs, state, T + 5 * H), [])
+            self.assertEqual(pace.stragglers(runs, state, T + 6 * H - 5 * 60), ["a"])
+            stop.assert_called_once_with("a")
+
+    def test_the_mission_tells_the_deadline(self):
+        with mock.patch.object(pace.time, "time", return_value=T):
+            text = pace.mission(pm.get_project("demo"), WORK)
+        self.assertIn("Deadline", text)
+        self.assertIn(self.END.strftime("%H:%M"), text)
 
 
 class Folders(unittest.TestCase):

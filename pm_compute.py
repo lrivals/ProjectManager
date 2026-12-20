@@ -686,7 +686,10 @@ def tick(now_ts=None):
             q = quota_for(j, running, cap)
             if j.get("unit") and q != j.get("quota") and set_quota(j, q):
                 save_job({**load_job(j["id"]), "quota": q})
-        start, why = admit(queue, running, cap, now_ts, scores())
+        import pm_pace                     # a deadline set for the night: no job that would end after it
+        late = [j for j in queue if not pm_pace.job_fits(j, now_ts)]
+        start, why = admit([j for j in queue if j not in late], running, cap, now_ts, scores())
+        why.update({j["id"]: t("would end after the deadline") for j in late})
         for j in queue:
             if j in start:
                 _spawn(j, quota_for(j, running + start, cap))
