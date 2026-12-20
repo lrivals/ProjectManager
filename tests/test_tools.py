@@ -112,5 +112,31 @@ class Pointer(unittest.TestCase):
         self.assertTrue(pm_i18n.HOME_NEEDS_ENV)          # tests run with PM_HOME and no pointer to it
 
 
+class Documentation(unittest.TestCase):
+    """The README and `pm help` follow the code: a new command or setting must be documented."""
+    INTERNAL = {"hook-start", "hook-end", "hook-commit", "agent-run", "explore-run", "explore-auto", "job-run",
+                "slides-auto"}                    # run by hooks, cron or pm itself
+
+    def test_every_command_is_documented(self):
+        import re
+        src = (SRC / "pm.py").read_text(encoding="utf-8")
+        main = src[src.index("def main(argv)"):]
+        cmds = set(re.findall(r'cmd == "([a-z-]+)"', main))
+        for group in re.findall(r"cmd in \(([^)]*)\)", main):
+            cmds |= set(re.findall(r'"([a-z-]+)"', group))
+        self.assertIn("report", cmds)
+        usage, readme = pm.__doc__, (SRC / "README.md").read_text(encoding="utf-8")
+        for c in sorted(cmds - self.INTERNAL):
+            with self.subTest(command=c):
+                self.assertRegex(usage, rf"\bpm {re.escape(c)}\b")
+                self.assertRegex(readme, rf"\bpm(\.py)? {re.escape(c)}\b")
+
+    def test_every_setting_is_documented(self):
+        readme = (SRC / "README.md").read_text(encoding="utf-8")
+        for k in pm.DEFAULT_CONFIG:
+            with self.subTest(setting=k):
+                self.assertIn(f"`{k}`", readme)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -97,7 +97,7 @@ class Base(unittest.TestCase):
         (self.dir / "docs").mkdir(parents=True)
         (self.dir / "TRACKING.md").write_text(TRACKING, encoding="utf-8")
         self.p = self.project(self.id, self.dir)
-        for f in (ag.QUOTA, x.AUTO, CALLS):
+        for f in (ag.QUOTA, x.AUTO, x.CHECKS, CALLS):
             f.unlink(missing_ok=True)
 
     def project(self, pid, *folders, activity=None):
@@ -455,6 +455,72 @@ class Pass(Base):
     def test_nothing_to_explore(self):
         with mock.patch.object(pm, "all_projects", return_value=[]):
             self.assertEqual((x.auto(), self.done_today()), ([], True))
+
+    def test_check_runs_even_when_every_project_is_busy(self):
+        pm.emit("summary_done", self.ps[0].id)
+        scenario({"corrections": []})
+        with mock.patch.object(pm, "sessions", return_value={p.id: {"s": {}} for p in self.ps}):
+            self.assertEqual(x.auto(), [])                                          # nothing explored…
+            self.assertEqual(len(calls()), 1)                                       # …but the changed card is checked
+            self.assertIn(self.ps[0].id, pm.jload(x.CHECKS, {})["projects"])
+            x.auto()
+        self.assertEqual(len(calls()), 1)                                           # once a day
+
+
+class Check(Base):
+    """Check of a card: only the lines the files contradict, nothing written without the user."""
+    STATUS = {"file": "docs/STATUS.md", "excerpt": "The uart_rx module is written and simulated"}
+
+    def setUp(self):
+        super().setUp()
+        (self.dir / "docs" / "STATUS.md").write_text("# Status\nThe uart_rx module is written and simulated.\n",
+                                                     encoding="utf-8")
+
+    def correction(self, **k):
+        return {"section": pm.word("section", "state"), "old": "- Module uart_rx not started",
+                "new": "Module uart_rx written and simulated", "reason": "The status says so.", "source": self.STATUS, **k}
+
+    def test_proposes_a_correction_and_nothing_else(self):
+        scenario({"corrections": [self.correction(), self.correction(old="- A line that is not in the card")]})
+        r = x.check(self.id)
+        self.assertEqual((r["proposed"], r["message"]), (1, ""))
+        e = x.read(self.id)
+        self.assertEqual([(i["kind"], i["old"]) for i in e["items"]], [("correction", "- Module uart_rx not started")])
+        self.assertNotIn("state", {k for k, v in e.items() if v})                   # the exploration's state is untouched
+        self.p.load()
+        self.assertIn("not started", self.p.sections["state"])                     # the card waits for the user
+        c = calls()[-1]
+        self.assertIn("Module uart_rx not started", c["prompt"])
+        self.assertIn("Review the final report", c["prompt"])
+        self.assertEqual(c["args"][c["args"].index("--max-budget-usd") + 1], "0.3")
+        self.assertIn("contradictions", c["args"][c["args"].index("--system-prompt") + 1])
+        x.check(self.id)
+        self.assertEqual(len(x.read(self.id)["items"]), 1)                          # not proposed twice
+        x.decide(self.id, e["items"][0]["id"], "accept")
+        self.p.load()
+        self.assertIn("written and simulated", self.p.sections["state"])
+
+    def test_which_cards(self):
+        self.assertNotIn(self.id, [p.id for p in x.to_check()])                    # the card did not change
+        pm.emit("summary_done", self.id)
+        pm.emit("report", self.id)
+        self.assertIn(self.id, [p.id for p in x.to_check()])
+        scenario({"corrections": []})
+        x.check(self.id)
+        self.assertNotIn(self.id, [p.id for p in x.to_check()])                    # checked since
+        c = pm.jload(x.CHECKS, {})
+        c["projects"][self.id]["ts"] -= 5                                           # events are dated to the second
+        pm.jsave(x.CHECKS, c)
+        pm.emit("report", self.id)
+        self.assertIn(self.id, [p.id for p in x.to_check()])
+        self.explore()
+        self.assertNotIn(self.id, [p.id for p in x.to_check()])                    # explored since
+
+    def test_offline_is_not_a_check(self):
+        pm.emit("summary_done", self.id)
+        with mock.patch.object(pm, "online", return_value=False):
+            self.assertTrue(x.halted(x.check(self.id)["message"]))
+        self.assertIn(self.id, [p.id for p in x.to_check()])
 
 
 class Terminal(Base):

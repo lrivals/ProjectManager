@@ -935,13 +935,19 @@ class Bot:
             self.save()
 
     def slides(self, h, P):
-        """Announce Sunday's slides. The title and general slides may quote a hidden project:
-        only the slides of a shown project go out."""
-        shown = [s for s in h.get("slides", []) if s.get("project") in P]
-        self.say(t("<b>Slides of week {w}</b> ready on the computer: <code>{f}</code>", w=esc(h.get("week"), 20),
-                   f=esc(h.get("file"), 200))
-                 + "".join(f"\n\n<b>{esc(s['title'], 100)}</b>\n" + "\n".join(f"• {esc(x, 200)}" for x in s.get("bullets", []))
-                           for s in shown))
+        """Announce the Friday decks: where they are, and one line per shown project. A hidden project is only counted,
+        never named."""
+        decks = [x for x in h.get("decks", []) if x.get("pdf")]
+        shown = [x for x in decks if x.get("project") in P]
+        hidden = len(decks) - len(shown)
+        where = (t("on Google Drive: {u}", u=esc(h["url"], 300)) if h.get("url")
+                 else t("on the computer: <code>{f}</code>", f=esc(h.get("folder"), 200)))
+        lines = [t("<b>Decks of week {w}</b> ready {where}", w=esc(h.get("week"), 20), where=where)]
+        lines += [f"• <b>{esc(x['name'], 80)}</b> — {esc(x.get('subtitle'), 160)}"
+                  + ("" if x.get("drive") or not h.get("drive") else " " + t("(on the computer only)")) for x in shown]
+        if hidden:
+            lines.append(t("{n} deck(s) of projects hidden here: on the computer only.", n=hidden))
+        self.say("\n".join(lines))
 
     def notify(self, f, *a):
         """Send; a network outage goes up (we will retry), any other error is recorded and skipped."""

@@ -84,7 +84,6 @@
  "I will tell you when they are done.": "Je te préviens quand ils ont fini.",
  "queued, it will leave as soon as possible": "mis en file, il partira dès que possible",
  "I only read text.": "Je ne lis que le texte.",
- "<b>Slides of week {w}</b> ready on the computer: <code>{f}</code>": "<b>Slides de la semaine {w}</b> prêtes sur le PC : <code>{f}</code>",
  "Explaining the decisions of {name} failed: {m}": "L'explication des décisions de {name} a échoué : {m}",
  "The exploration of {name} failed: {m}": "L'exploration de {name} a échoué : {m}",
  "Decide: {q}": "Trancher : {q}",

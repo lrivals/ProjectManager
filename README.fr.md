@@ -13,11 +13,15 @@ chaque jour ce qui t'attend, ce qu'un agent peut faire seul, et ce qui est bloqu
 - **Propositions avec preuve.** Un agent en lecture seule explore un projet et propose les quelques étapes qui comptent,
   les décisions à prendre et les corrections de la fiche. Chaque proposition cite un fichier ; un programme vérifie que
   la citation y est, sinon elle est écartée. Rien n'entre dans une fiche sans ton clic.
+- **Des fiches qui restent justes.** Chaque nuit, les fiches qui ont le plus changé sont relues contre les fichiers du
+  projet, même s'il est occupé : une ligne que les fichiers contredisent t'arrive en correction, avec sa citation. Un
+  compte rendu qui nomme une étape sans pouvoir la citer propose la ligne la plus proche au lieu de deviner.
 - **Fiches de décision.** Pour une étape qui attend ton choix : l'enjeu, les options, leurs conséquences, un conseil
   quand les faits le permettent, avec les sources.
 - **Orchestrateurs.** Lance une session Claude Code sans écran sur un projet, depuis le navigateur ou Telegram. Mets
   des agents à la suite l'un de l'autre.
-- **Bilan et slides de la semaine**, le lundi et le dimanche soir.
+- **Bilan du lundi et decks du vendredi** : chaque projet qui a avancé a son deck (10 pages au plus, Beamer `.tex` +
+  `.pdf` et HTML), copié sur Google Drive si `slides_drive` est réglé.
 - **Français ou anglais** : `"language": "fr"` dans `config.json`. Les fichiers écrits dans une langue se lisent dans
   l'autre.
 
@@ -88,6 +92,16 @@ s'applique à toute l'automatisation.
 `pm telegram` relie un bot (@BotFather) : `/today`, `/decisions`, `/launch`, `/agents`, `/projects`, `/check`,
 `/waiting`, `/explore`, `/journal`, `/jobs`, `/settings`, `/mission` (les anciennes commandes `/jour`, `/lancer`… marchent
 aussi). Les messages d'un bot passent en clair chez Telegram : `pm set <id> telegram non` masque un projet.
+
+## Confidentialité
+
+Tout reste sur ton ordinateur, sauf ce que tu envoies à Anthropic par Claude Code (fiches, extraits d'activité,
+fichiers lus par les agents) et, si tu l'actives, à Telegram. Les agents de l'explorateur et des briefs sont en
+lecture seule, enfermés dans le dossier du projet.
+
+**Tu travailles sur un fork public ?** `python3 tools/privacy_check.py --init` dresse la liste de tes mots privés
+(noms de projets, personnes, ton nom, ton dossier personnel) dans ton dossier de données, et `--install` ajoute des
+hooks git locaux qui refusent tout commit ou push qui en contient un.
 
 ## Réglages, commandes, tests
 

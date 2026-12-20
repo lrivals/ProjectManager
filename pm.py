@@ -15,7 +15,9 @@ Quick use:
     pm init                       first run: language, projects folder, discover your projects
     pm now                        what is waiting for you, what an agent can do, what is blocked
     pm status [--brief]           every project, ranked
+    pm show <id>                  a project's card
     pm explore <id>|--all         look for the next steps (--show, --accept, --reject, --decide)
+    pm explore <id> --check       only look for lines of the card that the project's files contradict
     pm start <id> / pm end <id>   manual session (outside Claude Code)
     pm log <id> DECISION "text"   add an event to the timeline
     pm report <id> "summary" [--milestone|--decision|--added "..."] [--progress N]
@@ -30,10 +32,12 @@ Quick use:
     pm scan                       detect activity (cron, every 20 min)
     pm summarize [--all]          write pending reports
     pm weekly                     weekly review + priorities
-    pm slides [--show]            slides of the week's progress (on its own on Sunday evening)
+    pm slides [project] [--show]  one deck per project that moved (Beamer PDF + HTML, on its own on Friday)
     pm pace [--now]               autonomous agents: quota, ceiling, free folders (or launch one)
     pm render                     regenerate dashboard.html
     pm install                    Claude Code hooks + git + cron
+    pm test-ai                    check that the `claude` CLI answers
+    pm set-claude /path/to/claude when `claude` is not found by the hooks and the cron
     pm ui [--stop]                interactive interface in the browser
     pm telegram [--status|--stop|--link|--forget]   follow, decide and launch from Telegram
     pm agent <id> "mission" [--model M] [--mode auto|edit|analysis] [--budget N]
@@ -107,6 +111,8 @@ DEFAULT_CONFIG = {
     "explore_max": 3,
     "explore_quota": 0.70,         # weekly ceiling for automation, 100 % in the last hours before the reset
     "explore_auto": True,
+    "check_max": 3,                # night check of the cards: how many, and ceiling per card (dollars)
+    "check_budget": 0.3,
     "notifications": True,
     "check_network": True,
     "compute_active": 0.6,         # share of threads and memory jobs may take while you work…
@@ -115,14 +121,15 @@ DEFAULT_CONFIG = {
     "compute_starve_hours": 6,     # after this wait, no smaller job passes ahead of a queued one
     "compute_ram_margin_gb": 4,    # memory always left free when a job starts
     "compute_agent_share": 0.75,   # ceiling of a job asked by an orchestrator (threads and memory)
+    "slides_drive": "",            # rclone destination of the Friday decks, e.g. "gdrive:ProjectManager-Slides"
 }
 EVENT_TYPES = ("MILESTONE", "DECISION", "ADDED", "REPORT")
 HISTORY = 30             # versions kept per card
 FIELDS = ("priority", "status", "due", "progress", "tracking", "name", "collaborators", "paths", "since", "links",
-          "telegram", "autonomy")
+          "telegram", "autonomy", "drive")
 SECTIONS = ("goal", "state", "steps", "blockers")
 CARD_KEYS = ["id", "name", "status", "progress", "priority", "due", "collaborators", "paths", "since", "last_activity"]
-VALUED = {"status": "status", "autonomy": "autonomy", "telegram": "yes"}     # fields whose values are words
+VALUED = {"status": "status", "autonomy": "autonomy", "telegram": "yes", "drive": "yes"}     # fields whose values are words
 POSTPONED_WORDS = ("postponed by you", "reportée par toi")
 
 
@@ -886,8 +893,32 @@ Rules
 - 0 to 3 events: a real decision or a real addition, not every commit.
 - 0 to 3 new steps, and none if an open step already says the same. @{ai}: an agent can do it and check it alone on \
 this computer; @{me}: a decision, review, sending or meeting for {user}; @{wait}(cause): hardware or a third party.
+- "done" and "unblocked" copy word for word a line of the card. "new" never repeats, in other words, a step of the \
+card, open or ticked.
+- Files under .claude/worktrees/ are subagents' branches not merged yet: the session that launched them merges or \
+discards them. Mention them in the report if useful, never as a step.{autonomy}
 - "state" replaces the whole section: keep what is still true, remove what the activity contradicts.
 - Progress only moves if the activity justifies it."""
+FULL_AUTONOMY = """
+- {user} gave this project full autonomy: reviewing, testing, merging or pushing work is @{ai}. @{me} only for what \
+is irreversible, needs the hardware, costs money or is sent to someone."""
+SUMMARY_CARD, TICKED_SHOWN = 9000, 6
+
+
+def summary_card(p):
+    """The card for the report writer: every open step, only the last ticked ones, which make the bulk of a long card."""
+    lines, sec, ticked = p.card.read_text(encoding="utf-8").splitlines(), None, []
+    for i, line in enumerate(lines):
+        if h := re.match(r"^##\s+(.*)$", line):
+            sec = canon("section", h.group(1).strip())
+        elif sec == "steps" and (m := pm_tracking.BOX.match(line)) and m.group(1) != " ":
+            ticked.append(i)
+    hidden = set(ticked[:-TICKED_SHOWN])
+    out = [x for i, x in enumerate(lines) if i not in hidden]
+    if hidden:
+        out.insert(ticked[-TICKED_SHOWN] - len(hidden), t("({n} older ticked steps not shown)", n=len(hidden)))
+    txt = "\n".join(out)
+    return txt if len(txt) <= SUMMARY_CARD else txt[:SUMMARY_CARD] + "\n(…)"
 
 
 def summarize(pid=None):
@@ -915,9 +946,9 @@ def _summarize(pid):
     before = dict(p.sections)
     already = [f"- {e.get('kind')} {e.get('text')}" for e in read_events(d.get("since"))
                if e.get("type") == "timeline" and e.get("project") == p.id]
-    card = p.card.read_text(encoding="utf-8")[:3500]
+    autonomy = FULL_AUTONOMY.format(user=user(), **markers()) if p.meta.get("autonomy") == "full" else ""
     prompt = SUMMARY_PROMPT.format(
-        user=user(), language=LANGUAGES[lang()], card=card, since=d.get("since"), until=d.get("until"),
+        user=user(), language=LANGUAGES[lang()], card=summary_card(p), autonomy=autonomy, since=d.get("since"), until=d.get("until"),
         sessions=d.get("sessions", 0),
         commits="\n".join(f"- {c['date']} [{c['repo']}] {c['msg']}" for c in d["commits"][:30]) or "(none)",
         n_files=d.get("n_files", 0), files="\n".join(d["files"][:25]) or "(none)",
@@ -938,8 +969,11 @@ def _summarize(pid):
                 jsave(f, cur)
         return 0
     with lock():
-        apply_summary(p, res, before, tokens)
+        missed = apply_summary(p, res, before, tokens)
         consume_pending(f, d)
+    if any(missed.values()):                    # outside the card's lock: a correction takes the proposals' lock first
+        import pm_explore
+        pm_explore.from_report(p, **missed)
     return 1
 
 
@@ -1005,7 +1039,8 @@ def strings(v, n):
 
 def apply_summary(p, res, before, tokens=0):
     """`before`: sections read before the AI call. "Current state" changed in the meantime (by hand or by
-    `pm report`) is newer than the summary: it is kept. Steps are always merged."""
+    `pm report`) is newer than the summary: it is kept. Steps are always merged.
+    Returns {"done": [...], "unblocked": [...]}: what the summary says but designates no single line of the card."""
     p.load()
     text = " ".join(str(res.get("report", "")).split())
     if text:
@@ -1020,14 +1055,14 @@ def apply_summary(p, res, before, tokens=0):
         emit("conflict", p.id, section="state", kept="card")
     elif state:
         p.sections["state"] = "\n".join("- " + x.lstrip("- ") for x in state)
-    merge_steps(p, strings(res.get("done"), 10), strings(res.get("new"), 3))
-    for x in strings(res.get("unblocked"), 5):
-        remove_bullet(p, "blockers", x)
+    missed = {"done": merge_steps(p, strings(res.get("done"), 10), strings(res.get("new"), 3)),
+              "unblocked": [x for x in strings(res.get("unblocked"), 5) if not remove_bullet(p, "blockers", x)]}
     p.meta["last_activity"] = today()
     if p.meta.get("status") in ("paused", "idea"):
         p.meta["status"] = "active"
     p.save()
     emit("summary_done", p.id, report=text[:200], tokens=tokens)
+    return missed
 
 
 NONE_FOUND = ("none identified", "aucun identifié")
@@ -1275,15 +1310,16 @@ def catch_up():
             jsave(STATE / "auto.json", {**jload(STATE / "auto.json", {}), "review": time.time()})
         with contextlib.redirect_stdout(None):
             weekly(auto=True)
-    sunday = (n - dt.timedelta(days=(n.weekday() - 6) % 7)).replace(hour=18, minute=0, second=0, microsecond=0)
-    import pm_slides                            # slides: Sunday from 6 pm, or at the first start after
-    week = sunday.strftime("%G-W%V")
-    if (cfg()["auto_summarize"] and n >= sunday and not pm_slides.path(week).exists()
+    import pm_slides                            # decks: Friday from 5 pm, or at the first start after
+    friday = pm_slides.last_friday(n)
+    week = friday.strftime("%G-W%V")
+    if (cfg()["auto_summarize"] and n >= friday and not pm_slides.done(week)
             and time.time() - auto.get("slides", 0) > 2 * 3600 and quota_ok() and online()):
         with lock():
             jsave(STATE / "auto.json", {**jload(STATE / "auto.json", {}), "slides": time.time()})
         detach("slides-auto", week)
-    if cfg()["explore_auto"] and n.hour >= 2 and auto.get("explore") != today():
+    night = (auto.get("explore"), jload(STATE / "checks.json", {}).get("day"))      # exploration, check of the cards
+    if cfg()["explore_auto"] and n.hour >= 2 and any(day != today() for day in night):
         detach("explore-auto")
     import pm_agents                            # the queue moves on even if a watcher crashed
     pm_agents.advance_queue()

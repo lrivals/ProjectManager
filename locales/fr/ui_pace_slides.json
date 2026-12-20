@@ -42,19 +42,9 @@
  "paused": "en pause",
  "free": "libre",
  "not set": "non précisée",
- "Week {week}": "Semaine {week}",
- "AI unavailable: raw facts of the timeline": "IA indisponible : faits bruts de la frise",
- "active projects": "projets actifs",
  "milestones": "jalons",
  "decisions": "décisions",
- "agents launched": "agents lancés",
- "agent cost (API eq.)": "coût agents (éq. API)",
- "full autonomy": "autonomie complète",
- "collaborative": "collaboratif",
- "you keep control": "tu gardes la main",
- "No slideshow yet. `pm slides` makes one.": "Aucun diaporama pour l'instant. `pm slides` en fait un.",
  "Next slide": "Diapositive suivante",
- "from {a} to {b}": "du {a} au {b}",
- "Weekly progress": "Avancée hebdomadaire",
- "Previous slide": "Diapositive précédente"
+ "Previous slide": "Diapositive précédente",
+ "active projects": "projets actifs"
 }

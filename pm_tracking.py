@@ -37,6 +37,21 @@ def normal(s):
     return " ".join(re.sub(r"[^a-z0-9]+", " ", "".join(c for c in s if not unicodedata.combining(c))).split())
 
 
+def words(s):
+    """Significant words of a text: no short word unless it is a code (A6, L04, 4-b), no final s on a long one,
+    no marker."""
+    s = re.sub(r"\b(\d+) ([a-z])\b", r"\1\2", normal(parse(str(s))["title"]))
+    return {w[:-1] if len(w) > 5 and w.endswith("s") else w for w in s.split() if len(w) > 3 or re.search(r"\d", w)}
+
+
+def likeness(a, b):
+    """Share of significant words in common, 0 to 1. Codes and numbers must match: "lot L04" is not "lot L05"."""
+    wa, wb = words(a), words(b)
+    if not wa or not wb or {w for w in wa if re.search(r"\d", w)} != {w for w in wb if re.search(r"\d", w)}:
+        return 0.0
+    return 2 * len(wa & wb) / (len(wa) + len(wb))
+
+
 # ───────────────────────────── steps ─────────────────────────────
 def parse(text):
     """{raw, title, who, size, wait, due}. `raw` identifies the step in actions, `title` is for display."""
