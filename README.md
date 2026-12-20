@@ -12,9 +12,12 @@ you what is waiting for you, what an agent could do on its own, and what is bloc
   small model writes a 2–4 sentence report and updates the project's card. Nothing to fill in.
 - **Typed next steps.** Each step says who can finish it: `@ai` (an agent, alone, on this computer), `@me` (a decision,
   a review, a meeting), `@wait(cause)` (hardware, a third party). The interface sorts them for you.
-- **Proposals with evidence.** A read-only agent explores a project and proposes the few next steps that matter, the
-  decisions to take, and corrections to the card. Each proposal quotes a file; a program checks that the quote really
-  is there, otherwise the proposal is dropped. Nothing enters a card without your click.
+- **A plan first, approved in one gesture.** A read-only agent reads a project and the notes earlier agents left for
+  you, folds the duplicates, and prepares its plan: the few questions only you can answer (a clear question in plain
+  words, two to four answers, a recommendation when the facts support one, the technical details folded), then the
+  tasks. Each element quotes a file or an agent's note; a program checks the quote, otherwise it is dropped. You answer,
+  untick what you do not want, approve: one agent carries out all the project's tasks with your answers, so it does not
+  come back at the end with the same questions. Nothing enters a card without your click.
 - **Cards that stay true.** Each night, the cards that changed the most are read against the project's files, busy
   projects included: a line the files contradict comes to you as a correction, with its quote. A session report that
   names a step it cannot quote proposes the closest line instead of guessing.
@@ -73,13 +76,13 @@ Open `pm ui`. The **Today** page is enough most days. Without a browser, `pm now
 
 | Page | What you do there |
 |---|---|
-| Today | Answer agents, decide, tick steps and launch several agents at once, see what is blocked or needs checking |
-| Projects | Gallery or table, search, filters |
+| Today | What needs you now (an agent's question, a job, a PR, a step due this week), then one **plan** per project: its questions, its tasks ticked by default, *Approve and launch*. *Launch the plans without a question* sends every plan that asks nothing in one click |
+| Projects | Gallery or table, search, filters; the Timeline and Journal pages are its sub-tabs |
 | A project | Its **path**: milestones on a line through time, each decision and addition linked to the next milestone, every node named in a few simple words; tick, add, type or hand over a step; explore; change status, priority, due date; record an event; repositories and PRs |
-| Timeline | Every project over time, from one month to the whole history |
+| Projects › Timeline | Every project over time, from one month to the whole history |
+| Projects › Journal | Session reports, weekly reviews, priorities |
 | Agents | Follow an orchestrator and its subagents live, answer it, stop it, resume it in a terminal |
-| Machine | Load, memory, GPU, use per project; the queue of heavy jobs and when each one should start |
-| Journal | Session reports, weekly reviews, priorities |
+| Agents › Machine | Load, memory, GPU, use per project; the queue of heavy jobs and when each one should start |
 
 Shortcuts: `Ctrl K` go to, `/` search, `N` launch an agent, `Ctrl Enter` send an answer.
 
@@ -324,7 +327,7 @@ pm now                            # for you, ready to launch, waiting, to check
 pm status --brief                 # ranking + next steps
 pm show <id>                      # a project's card
 pm start <id> / pm end <id>       # a session outside Claude Code (editor, LaTeX…), reported at the end
-pm explore <id>                   # look for what comes next (--show, --accept ID, --reject ID, --decide ID "choice")
+pm explore <id>                   # prepare the project's plan (--show, --accept ID, --reject ID, --decide ID "choice")
 pm explore <id> --check           # only look for lines of the card that the project's files contradict
 pm audit [id]                     # audit + improvement plan, the 10x lever first (--show, --force, --json)
 pm article [id] --kind paper      # LaTeX article (.tex + .pdf): report (default) or paper; --lang, --show, --open

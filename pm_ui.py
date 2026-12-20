@@ -195,26 +195,74 @@ def do_launch_batch(d):
     for i in items:
         p = project(i)
         steps, details = by_project.setdefault(p.id, (p, [], []))[1:]
-        if i.get("id"):
-            x = next((x for x in pm_explore.read(p.id)["items"] if x["id"] == i["id"] and x["kind"] == "step"
-                      and x["status"] == "proposed" and x["who"] == "ai"), None)
-            if not x:
-                raise ag.Refused(t("A proposal changed in the meantime. The page has just been updated."))
-            pm_explore.decide(p.id, x["id"], "accept")
-            title = x["title"]
-            steps.append(next((e["raw"] for e in pm_tracking.steps(pm.Project(p.id)) if e["title"] == title), title))
-        else:
-            e = next((e for e in pm_tracking.steps(p) if e["raw"] == i.get("raw") and not e["done"]), None)
-            if not e:
-                raise CHANGED()
-            steps.append(e["raw"])
-            title = e["title"]
-        x = pm_explore.accepted_step(p.id, title)
-        if x:
-            details.append(f"Details for “{title}”:\n{x.get('mission', '')}\nDone when: {x.get('criterion', '')}")
+        raw, detail = _to_launch(p, i)
+        steps.append(raw)
+        details += [detail] * bool(detail)
     pm.render()
     return ag.launch_batch(list(by_project.values()), model=d.get("model"), mode=d.get("mode"), budget=d.get("budget"),
                            worktree=bool(d.get("worktree")))
+
+
+def _to_launch(p, i):
+    """A step to hand to an agent: (line of the card, details for the agent or ""). A proposal enters the card."""
+    if i.get("id"):
+        x = next((x for x in pm_explore.read(p.id)["items"] if x["id"] == i["id"] and x["kind"] == "step"
+                  and x["status"] == "proposed" and x["who"] == "ai"), None)
+        if not x:
+            raise ag.Refused(t("A proposal changed in the meantime. The page has just been updated."))
+        pm_explore.decide(p.id, x["id"], "accept")
+        title = x["title"]
+        raw = next((e["raw"] for e in pm_tracking.steps(pm.Project(p.id)) if e["title"] == title), title)
+    else:
+        e = next((e for e in pm_tracking.steps(pm.Project(p.id)) if e["raw"] == i.get("raw") and not e["done"]), None)
+        if not e:
+            raise CHANGED()
+        raw, title = e["raw"], e["title"]
+    x = pm_explore.accepted_step(p.id, title)
+    return raw, f"Details for “{title}”:\n{x.get('mission', '')}\nDone when: {x.get('criterion', '')}" if x else ""
+
+
+def do_plan(d):
+    """A project's plan settled in one gesture: an answer to each question ("" = later), the elements kept (proposals
+    by id, steps of the card by line, in the order to follow), then one agent for all the agent's tasks.
+    What is proposed and not kept is discarded."""
+    p, answers, keep = project(d), d.get("answers") or {}, d.get("keep") or []
+    if not isinstance(answers, dict) or not isinstance(keep, list) or len(keep) > 60:
+        raise ag.Refused(t("Unreadable plan."))
+    keep = [str(k) for k in keep]
+    items = [i for i in pm_explore.read(p.id)["items"] if i["status"] == "proposed"]
+    unanswered = [i for i in items if i["kind"] == "decision" and i["id"] not in answers]
+    if unanswered:
+        raise ag.Refused(t("Answer each question first, or choose “Later”: {q}", q=unanswered[0]["question"]))
+    taken = []
+    for i in (i for i in items if i["kind"] == "decision"):
+        text = line(answers[i["id"]], 1500)
+        if text:
+            pm_explore.answer(p.id, i["id"], text)
+            taken.append(f"- {i['question']} → {text}")
+        else:
+            do_postpone({"project": p.id, "id": i["id"]})
+    agent = lambda i: i["kind"] == "step" and i["who"] == "ai"      # noqa: E731
+    proposed, steps, details = {i["id"]: i for i in items if i["kind"] != "decision"}, [], []
+    for i in proposed.values():
+        if i["id"] not in keep:
+            pm_explore.decide(p.id, i["id"], "reject")
+        elif not agent(i):
+            pm_explore.decide(p.id, i["id"], "accept")
+    for k in keep:
+        if k not in proposed or agent(proposed[k]):
+            raw, detail = _to_launch(p, {"id": k} if k in proposed else {"raw": k})
+            steps.append(raw)
+            details += [detail] * bool(detail)
+    pm.render()
+    out = {"decided": len(taken), "tasks": len(steps), "id": None, "queued": False}
+    if steps and d.get("launch", True):
+        mission = (f"Choices {pm.user()} made for this plan (follow them, do not ask them again):\n" + "\n".join(taken)
+                   if taken else "")
+        r = ag.launch(pm.Project(p.id), mission, steps, d.get("model"), d.get("mode"), d.get("budget"),
+                      worktree=bool(d.get("worktree")), queue=True, details="\n\n".join(details))
+        out.update(id=r["id"], queued=r["status"] == "queued")
+    return out
 
 
 def do_decide_step(d):
@@ -329,7 +377,7 @@ def do_editor(d):
 
 ACTIONS = {
     "step": do_step, "new-step": do_new_step, "card": do_card, "event": do_event,
-    "launch": do_launch, "launch-batch": do_launch_batch, "editor": do_editor, "retype": do_retype, "explore": do_explore,
+    "launch": do_launch, "launch-batch": do_launch_batch, "plan": do_plan, "editor": do_editor, "retype": do_retype, "explore": do_explore,
     "audit": lambda d: pm_audit.launch(project(d), bool(d.get("force"))),
     "article": lambda d: pm_article.launch(project(d), "paper" if d.get("kind") == "paper" else "report"),
     "article-open": lambda d: pm_article.open_pdf(project(d).id),

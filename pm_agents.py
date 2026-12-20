@@ -87,12 +87,14 @@ projects, sometimes confidential. Do not delete data, send nothing outside (push
 - No commit, unless the mission or the project's rules ask for it.
 - Do not launch another orchestrator with `pm agent`.
 - A heavy computation (training, benchmark, sweep: more than ~10 minutes or more than 4 threads) is never run directly: queue it with `{pm} job add -p {id} --cpus N --ram GB --hours H -- <command>`, so that projects do not fight over the machine. Do not wait for it: give the job's identifier in your final message. It may need {user}'s approval first.
-- If a decision of {user} is needed, move on with what does not depend on it, then stop and ask the question. An \
-answer will come and your session will resume.
+- The choices {user} already made for this work are in the mission: follow them, do not ask them again. If another \
+decision of {user} is needed, move on with what does not depend on it, then stop and ask the question. An answer will \
+come and your session will resume.
 
-Final message, in {language} and brief: what is done and checked, what is left, any questions. What only {user} can \
-do next (review, merge, decide, plug in a board) goes in a separate list, one action per line, 5 at most, without \
-this list if there is nothing:
+Final message, in {language}, brief and in plain words: what is done and checked, what is left, any questions. What \
+only {user} can do next (review, merge, decide, plug in a board) goes in a separate list, 3 lines at most: group the \
+reviews and merges in one line, and write a choice as a short question with its options ("Keep X or switch to Y?"). \
+This list feeds the project's next plan. Without this list if there is nothing:
 FOR YOU:
 - action
 End with a single line among (keep these exact English words):
@@ -377,6 +379,18 @@ def tick_followup(rid, i, done=True):
             raise Refused(t("This action no longer exists."))
         r["for_you"][i]["done"] = bool(done)
         save_run(r)
+
+
+def absorb(where):
+    """Notes an exploration folded into a project's plan: [(run, index)]. They leave the user's list."""
+    now = time.time()
+    with pm.lock("runs"):
+        for rid in dict.fromkeys(r for r, _ in where):
+            with contextlib.suppress(Refused, ValueError, KeyError, OSError):
+                r = load_run(rid)
+                for i in (i for x, i in where if x == rid and 0 <= i < len(r.get("for_you") or [])):
+                    r["for_you"][i].update(done=True, absorbed=now)
+                save_run(r)
 
 
 def open_terminal(rid):

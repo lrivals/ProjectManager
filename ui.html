@@ -122,7 +122,7 @@ main.entre > * { animation: entre 320ms var(--ease-out) backwards; }
 .avap { display: grid; gap: 3px; font-size: 13px; overflow-wrap: anywhere; } .avap del { color: var(--muted); text-decoration-color: var(--faint); } .avap ins { text-decoration: none; } .avap span { display: inline-block; width: 46px; color: var(--muted); font-size: 12px; }
 .cause { padding: 12px 14px 0; font-size: 12.5px; color: var(--muted); } .cause b { color: var(--ink); font-weight: 600; } .cause + .it { padding-top: 6px; }
 .auj aside .it { padding: 11px 12px; } .auj aside .it > .a { grid-area: 3 / 2 / auto / -1; justify-content: flex-start; margin: 6px 0 0 -4px; } .auj aside .btn.nu:first-child { margin-left: -6px; }
-.auj aside .it.l > .a { grid-area: 1 / 3; margin: -2px -4px 0 0; }
+.auj aside .it.l > .a { grid-area: 1 / 3; margin: -2px -4px 0 0; } .auj aside .it .mt > span:only-child { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .conf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; } .conf p { flex: 1 1 420px; max-width: 72ch; }
 #lot { position: sticky; bottom: 0; z-index: 18; border-top: 1px solid var(--line-2); background: var(--glass); backdrop-filter: saturate(1.4) blur(14px); } #lot > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; max-width: 1280px; margin: 0 auto; padding: 12px 20px; }
 #lot select, #lot input { height: 32px; font-size: 13px; } #lot input { width: 68px; } #lot label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); } #lot label > * { color: var(--ink); } #lotC { flex: 1 1 220px; font-size: 13px; color: var(--muted); }
@@ -221,6 +221,14 @@ td .prog { width: 170px; }
 .fiche > :first-child { border-top: 0; } .fiche select, .fiche input { width: 100%; height: 32px; color: var(--ink); background: var(--bg); } .fiche .r span:last-child { color: var(--ink); padding: 8px 0; overflow-wrap: anywhere; }
 .liste { display: grid; gap: 2px; } .liste a, .liste .l { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: baseline; padding: 6px 8px; margin: 0 -8px; border-radius: 8px; font-size: 13px; } .liste a:hover { background: var(--panel); }
 .liste .tx { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .liste code { color: var(--muted); font: 12px var(--mono); }
+.sous { margin-bottom: 18px; } .plans { display: grid; gap: 14px; }
+.plan { padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); } .plan > .ph { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; } .plan > .ph .t { font-size: 15px; font-weight: 600; color: var(--ink); text-decoration: none; outline: 0; margin: 0; } .plan > .ph .acts { margin-left: auto; }
+.plan .res { margin: 6px 0 0; color: var(--muted); font-size: 13.5px; max-width: 90ch; } .plan h3 { margin: 16px 0 2px; font-size: 12.5px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.plan .pq { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); } .plan .pq > .t { margin: 0 0 3px; font-weight: 600; } .plan .pq > .muted { margin: 0; font-size: 13.5px; max-width: 90ch; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; } .plan .pq .opts { margin: 9px 0 7px; } .plan .pq .autre { width: 100%; max-width: 440px; }
+.opts .btn[aria-pressed="true"] { border-color: var(--ink); background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--ink); }
+.plan .ptl { list-style: none; padding: 0; margin: 4px 0 0; } .plan .ptl li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 2px 10px; align-items: start; padding: 6px 0; } .plan .ptl li + li { border-top: 1px dashed var(--line); } .plan .ptl input { margin-top: 3px; } .plan .ptl label { cursor: pointer; } .plan .ptl .tg { display: flex; gap: 4px; } .plan .ptl details { grid-column: 2 / -1; }
+.plan > details { margin-top: 10px; } .plan > details .its { margin-top: 6px; }
+.plan .pf { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); } .plan .pf > .small { margin-right: auto; }
 details > summary { cursor: pointer; color: var(--muted); font-size: 13px; padding: 6px 0; } details > summary:hover { color: var(--ink); }
 .fil-t { position: relative; display: grid; gap: 2px; }
 .fil-t .ev { display: grid; grid-template-columns: 52px 14px 1fr; gap: 12px; align-items: baseline; padding: 6px 0; } .fil-t .ev .m { align-self: center; justify-self: center; } .fil-t .ev time { color: var(--muted); font-size: 12px; text-align: right; }
@@ -459,12 +467,18 @@ let vus = mem.get("vus", {});
 const nonVu = r => !actif(r) && !vus[`${r.id}:${r.turns}:${r.status}`];
 
 /* ───────── routing ───────── */
-const VUES = [["aujourdhui", T("Today"), "#/"], ["projets", T("Projects"), "#/projets"], ["frise", T("Timeline"), "#/frise"], ["agents", T("Agents"), "#/agents"], ["machine", T("Machine"), "#/machine"], ["journal", T("Journal"), "#/journal"]];
+const VUES = [["aujourdhui", T("Today"), "#/"], ["projets", T("Projects"), "#/projets"], ["agents", T("Agents"), "#/agents"]];
+const SOUS = { projets: [["projets", T("Projects"), "#/projets"], ["frise", T("Timeline"), "#/frise"], ["journal", T("Journal"), "#/journal"]], agents: [["agents", T("Agents"), "#/agents"], ["machine", T("Machine"), "#/machine"]] };
+const GROUPE = { projet: "projets", frise: "projets", journal: "projets", machine: "agents" };
+function sous(m, v) {      // the pages of a tab, as a segmented control above the view
+  const L = SOUS[GROUPE[v] || v]; if (!L || v === "projet" || m.querySelector(":scope > .sous")) return;
+  m.insertAdjacentHTML("afterbegin", `<nav class="seg sous" aria-label="${esc(T("Pages of this tab"))}">${L.map(([k, l, h]) => `<a href="${h}" ${k === v ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>`);
+}
 function route() { const [v, a] = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent); return { v: v || "aujourdhui", a }; }
 let vuNav = "";
 function barre() {
-  const v = route().v === "projet" ? "projets" : route().v, q = S.runs.filter(aToi).length, n = S.runs.filter(r => r.status === "running").length, t = AUJ("for_you").length, nj = (S.jobs || []).filter(j => j.status === "running").length;
-  $("#nav").innerHTML = VUES.map(([k, l, h]) => `<a href="${h}" data-k="${k}" ${k === v ? 'aria-current="page"' : ""}>${l}${k === "aujourdhui" && t ? `<span class="badge warn" title="${esc(T("{n} waiting for you", { n: t }))}">${t}</span>` : k === "agents" && q ? `<span class="badge warn" title="${esc(T("{n} waiting for your answer", { n: q }))}">${q}</span>` : k === "agents" && n ? `<span class="badge" title="${esc(T("{n} running", { n }))}">${n}</span>` : k === "machine" && nj ? `<span class="badge" title="${esc(T("{n} job(s) running", { n: nj }))}">${nj}</span>` : ""}</a>`).join("");
+  const v = GROUPE[route().v] || route().v, q = S.runs.filter(aToi).length, n = S.runs.filter(r => r.status === "running").length, t = S.today ? (({ toi, plans }) => toi.length + plans.reduce((n, P) => n + P.dec.length, 0))(partage()) : 0, nj = (S.jobs || []).filter(j => j.status === "running").length;
+  $("#nav").innerHTML = VUES.map(([k, l, h]) => `<a href="${h}" data-k="${k}" ${k === v ? 'aria-current="page"' : ""}>${l}${k === "aujourdhui" && t ? `<span class="badge warn" title="${esc(T("{n} waiting for you", { n: t }))}">${t}</span>` : k === "agents" && q ? `<span class="badge warn" title="${esc(T("{n} waiting for your answer", { n: q }))}">${q}</span>` : k === "agents" && n + nj ? `<span class="badge" title="${esc([n && T("{n} running", { n }), nj && T("{n} job(s) running", { n: nj })].filter(Boolean).join(", "))}">${n + nj}</span>` : ""}</a>`).join("");
   const a = $("#nav [aria-current]"), i = $("nav .ind"); if (a) { i.style.width = a.offsetWidth + "px"; i.style.transform = `translateX(${a.offsetLeft}px)`; if (a.dataset.k !== vuNav) { const n = $("nav"); n.scrollLeft = a.offsetLeft - 40; vuNav = a.dataset.k; } }
   document.title = (q ? `(${q}) ` : "") + (route().v === "projet" && proj(route().a) ? proj(route().a).name : "ProjectManager");
 }
@@ -475,7 +489,8 @@ function afficher(neuf = true) {
   const plis = [...m.querySelectorAll("details[id][open]")].map(d => d.id);
   barre(); bulles = []; rendreLot();
   if (v === "agents" && !neuf && majAgents(a)) return;
-  ({ aujourdhui: vAujourdhui, projets: vProjets, frise: vFrise, projet: vProjet, agents: vAgents, machine: vMachine, journal: vJournal }[v] || vAujourdhui)(m, a);
+  const rendu = ({ aujourdhui: vAujourdhui, projets: vProjets, frise: vFrise, projet: vProjet, agents: vAgents, machine: vMachine, journal: vJournal }[v] || vAujourdhui)(m, a);
+  if (rendu?.then) rendu.then(() => route().v === v && sous(m, v)); else sous(m, v);
   m.querySelectorAll("[data-b]").forEach(e => { if (BR[e.dataset.b] !== undefined) e.value = BR[e.dataset.b]; });
   if (!neuf) plis.forEach(i => { const d = document.getElementById(i); if (d) d.open = true; });
   if (id && !neuf) { let e = document.getElementById(id); if (bl && !visible(e)) e = suivant(pres, id, bl); if (e) { e.focus({ preventScroll: true }); if (sel && e.type !== "number" && e.setSelectionRange) try { e.setSelectionRange(...sel); } catch {} } }
@@ -489,7 +504,7 @@ addEventListener("hashchange", () => { afficher(); $("#vue").focus({ preventScro
 
 /* ───────── Today ───────── */
 const VISIBLES = 5;
-let N = { plus: new Set(), sel: new Set(), lu: new Set(), cause: new Set(), conf: false, lot: null, edit: null }, FQ = {};      // what the user unfolded, ticked, started
+let N = { plus: new Set(), sel: new Set(), lu: new Set(), cause: new Set(), conf: false, lot: null, edit: null, rep: {}, off: new Set() }, FQ = {};      // what the user unfolded, ticked, started
 const QUI = e => e.who === "ai" ? T("agent") : e.who === "me" ? T("me") : e.who === "wait" ? esc(T("waiting for: {w}", { w: e.wait })) : T("to sort");
 const champs = k => FQ[k] ||= (() => { const [g, p, ...b] = k.split("|"), e = g === "e" && proj(p)?.steps?.find(x => x.raw === b.join("|")); return e ? { who: e.who, wait: e.wait, size: e.size, due: e.due } : { who: "", wait: "", size: "", due: "" }; })();
 function champsQui(k) {
@@ -562,18 +577,18 @@ function enCoursJob(x) {
 }
 const aExplorer = () => S.projects.filter(p => p.status === "active" && p.folders.length && p.explore?.state !== "running");
 function vAujourdhui(m) {
-  const toi = AUJ("for_you"), pret = AUJ("ready"), att = AUJ("waiting").flatMap(g => (g.items || []).map(x => ({ ...x, cause: g.cause }))), lim = Date.now() / 1000 - 7 * 86400;
+  const { toi, ver: reste, plans: PL } = partage(), att = AUJ("waiting").flatMap(g => (g.items || []).map(x => ({ ...x, cause: g.cause }))), lim = Date.now() / 1000 - 7 * 86400;
   const finis = S.runs.filter(r => nonVu(r) && !aToi(r) && r.end > lim).map(r => ({ kind: "run", run: r.id, project: r.project, name: r.name, title: intitule(r), start: r.start, end: r.end }));
   const jfinis = (S.jobs || []).filter(j => !jvif(j) && j.end > lim && !vus[jvu(j)]).map(j => ({ kind: "job", job: j.id, project: j.project, name: j.name, title: j.cmd, end: j.end })), cours = [...AUJ("running"), ...finis, ...jfinis];
-  const rates = S.projects.filter(p => p.explore?.state === "failed" && p.explore.end > lim).map(p => ({ key: "x:" + p.id, kind: "explore", project: p.id, name: p.name, title: T("The exploration failed"), detail: p.explore.message })), ver = [...rates, ...AUJ("check")];
-  const n = aExplorer().length, ex = S.projects.filter(p => p.explore?.state === "running").length, nf = AUJ("running").length, rien = !toi.length && !pret.length && !ver.length;
-  const bEx = c => `<button type="button" class="btn ${c}" id="explorer${c}" data-act="confirmer" aria-expanded="${N.conf}" ${n ? "" : "disabled"}>${ico("loupe")}${T("Explore the active projects")}</button>`;
-  m.innerHTML = `<div class="titre"><div><h1>${T("Today")}</h1><p class="muted">${esc(T("{date}: {a} for you, {b} to launch, {c} running", { date: (date(S.date) || new Date()).toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" }), a: toi.length, b: pl(pret.length, "{n} step", "{n} steps"), c: nf }))}</p></div>
+  const rates = S.projects.filter(p => p.explore?.state === "failed" && p.explore.end > lim).map(p => ({ key: "x:" + p.id, kind: "explore", project: p.id, name: p.name, title: T("The exploration failed"), detail: p.explore.message })), ver = [...rates, ...reste];
+  const n = aExplorer().length, ex = S.projects.filter(p => p.explore?.state === "running").length, nf = AUJ("running").length, rien = !toi.length && !PL.length && !ver.length, sansQ = PL.filter(P => !P.dec.length && nIA(P));
+  const bEx = c => `<button type="button" class="btn ${c}" id="explorer${c}" data-act="confirmer" aria-expanded="${N.conf}" ${n ? "" : "disabled"}>${ico("loupe")}${T("Prepare the plans")}</button>`;
+  m.innerHTML = `<div class="titre"><div><h1>${T("Today")}</h1><p class="muted">${esc(T("{date}: {a} for you, {b}, {c} running", { date: (date(S.date) || new Date()).toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" }), a: toi.length + PL.reduce((n, P) => n + P.dec.length, 0), b: pl(PL.length, "{n} plan", "{n} plans"), c: nf }))}</p></div>
       <div class="acts">${ex ? `<span class="tag" style="height:34px"><span class="dot live"></span>${pl(ex, "{n} exploration running", "{n} explorations running")}</span>` : ""}${rien ? "" : bEx("")}</div></div>
     ${!S.today ? `<p class="alerte" style="margin-bottom:20px">${T("The server still runs an old version and does not send this page. Restart it with <b>pm ui --stop</b> then <b>pm ui</b>.")}</p>` : ""}
-    ${N.conf && n ? `<div class="issue conf" role="group" aria-label="${esc(T("Confirm the exploration"))}"><p><b>${pl(n, "Explore {n} active project?", "Explore {n} active projects?")}</b> ${T("For each one, an agent reads the folder without changing anything, then proposes steps, decisions and corrections, which you validate one by one. It uses your subscription.")}</p><div class="acts"><button type="button" class="btn act" id="oui" data-act="explorer">${pl(n, "Explore {n} project", "Explore {n} projects")}</button><button type="button" class="btn" id="non" data-act="confirmer">${T("Cancel")}</button></div></div>` : ""}
-    <div class="auj"><div>${!S.today ? "" : rien ? `<div class="vide" style="margin-bottom:34px"><p><b style="color:var(--ink)">${T("Everything is handled.")}</b><br>${T("Nothing is waiting for you, nothing is ready to launch. An exploration can propose what comes next.")}</p>${bEx("act")}</div>` : bloc("for_you", T("For you"), toi, x => item(x), `<p class="vide">${T("Nothing is waiting for you.")}</p>`)
-      + bloc("ready", T("Ready to launch"), pret, x => item(x), `<p class="vide">${ver.some(x => x.kind === "triage") ? T("No step ready. Sort those of the “To check” block to hand some to agents.") : T("No step ready. An exploration can propose some.")}</p>`)}
+    ${N.conf && n ? `<div class="issue conf" role="group" aria-label="${esc(T("Confirm the exploration"))}"><p><b>${pl(n, "Prepare the plan of {n} active project?", "Prepare the plans of {n} active projects?")}</b> ${T("For each one, an agent reads the folder without changing anything and folds the agents' notes, then prepares a plan: a few clear questions, then the tasks. You approve it in one gesture. It uses your subscription.")}</p><div class="acts"><button type="button" class="btn act" id="oui" data-act="explorer">${pl(n, "Prepare {n} plan", "Prepare {n} plans")}</button><button type="button" class="btn" id="non" data-act="confirmer">${T("Cancel")}</button></div></div>` : ""}
+    <div class="auj"><div>${!S.today ? "" : rien ? `<div class="vide" style="margin-bottom:34px"><p><b style="color:var(--ink)">${T("Everything is handled.")}</b><br>${T("Nothing is waiting for you, no plan to approve. The planner can prepare what comes next.")}</p>${bEx("act")}</div>` : (toi.length ? bloc("for_you", T("For you now"), toi, x => item(x)) : "")
+      + `<section class="bloc" id="b-plans" aria-labelledby="h-plans"><h2 id="h-plans" tabindex="-1">${T("Plans")}${PL.length ? `<span class="badge">${PL.length}</span>` : ""}<small>${T("answer, untick what you do not want, approve: one agent per project does the rest")}</small>${sansQ.length > 1 ? `<button type="button" class="btn sm act" id="plansGo" data-act="plans">${ico("play")}${pl(sansQ.length, "Launch the {n} plan without a question", "Launch the {n} plans without a question")}</button>` : ""}</h2>${PL.length ? `<div class="plans">${PL.map(P => carte(P)).join("")}</div>` : `<p class="vide">${T("No plan to approve.")}</p>`}</section>`}
       ${ver.length ? bloc("check", T("To check"), ver, x => item(x)) : ""}</div>
     <aside aria-label="${esc(T("Agents, waiting"))}">${bloc("cours", (S.jobs || []).some(jvif) || jfinis.length ? T("Agents and jobs") : T("Agents"), cours, enCours, `<p class="muted small">${T("No agent at work.")}</p>`)}
       ${att.length ? bloc("waiting", T("Waiting"), att, (x, av) => `${av?.cause === x.cause ? "" : `<p class="cause">${T("Waiting for <b>{c}</b>", { c: esc(x.cause) })}</p>`}<div class="it l">${'<span class="dot"></span>'}<div><span class="t" id="t-${hk(x.key)}" tabindex="-1">${enLigne(x.title)}</span><div class="mt"><a id="pj-${hk(x.key)}" href="#/projet/${esc(x.project)}">${esc(x.name)}</a></div></div><div class="a"><button type="button" class="btn sm nu" id="db-${hk(x.key)}" data-act="qui" data-v="" data-p="${esc(x.project)}" data-e="${esc(x.raw)}" aria-describedby="t-${hk(x.key)}">${T("Unblocked")}</button></div></div>`) : ""}
@@ -587,7 +602,7 @@ const ressources = j => j.kind === "colab" ? "Colab" : [T("{n} threads", { n: j.
 async function majMachine() {
   if (mcEnRoute) return; mcEnRoute = true;
   try { MC = await appel("machine"); } catch (e) { dire(e.message, true); } finally { mcEnRoute = false; }
-  if (route().v === "machine" && !fragile()) { const y = scrollY; vMachine($("#vue")); scrollTo(0, y); ticks(); }
+  if (route().v === "machine" && !fragile()) { const y = scrollY; vMachine($("#vue")); sous($("#vue"), "machine"); scrollTo(0, y); ticks(); }
 }
 function vMachine(m) {
   if (!MC) { m.innerHTML = `<div class="titre"><h1>${T("Machine")}</h1></div><p class="muted">${T("Measuring…")}</p>`; majMachine(); return; }
@@ -616,6 +631,59 @@ function vMachine(m) {
     ${finis.length ? `<section class="bloc"><h2>${T("Finished")}</h2><ul class="its">${finis.map(j => { const s = jetat(j), h = hk("mf" + j.id); return `<li><div class="it l"><span class="dot ${s[1]}" title="${esc(s[0])}"></span><div><a class="t" href="#/projet/${esc(j.project)}">${esc(j.name)}</a><div class="mt"><code>${esc(j.cmd.slice(0, 120))}</code></div><div class="mt"><span class="tag ${s[1]}">${s[0]}</span><span>${quandT(j.end || j.created)}</span>${j.start && j.end ? `<span>${duree(j.end - j.start)}</span>` : ""}${j.message ? `<span>${esc(j.message)}</span>` : ""}</div></div><div class="a">${j.kind === "local" && j.start ? `<button type="button" class="btn sm" id="joblog-${h}" data-act="joblog" data-j="${esc(j.id)}">${T("Log")}</button>` : ""}<button type="button" class="btn sm nu" id="jobretry-${h}" data-act="jobretry" data-j="${esc(j.id)}">${T("Run again")}</button></div></div></li>`; }).join("")}</ul></section>` : ""}`;
 }
 const quandT = t => quand(t);
+
+/* Plans. One card per project: the questions first (plain words, details folded), then the tasks, ticked by default.
+   One gesture approves it: the answers are recorded, what is unticked is discarded, one agent does the agent's tasks. */
+const jour = n => { const j = new Date(S.date + "T12:00"); j.setDate(j.getDate() + n); return j.toISOString().slice(0, 10); };
+function partage(seul) {
+  const P = {}, get = id => P[id] ||= { project: id, name: proj(id)?.name || id, dec: [], ia: [], prop: [], corr: [], moi: [], notes: [], meta: S.today?.plans?.[id] || {} };
+  const toi = [], ver = [], bientot = jour(7);
+  for (const x of AUJ("for_you").filter(x => !seul || x.project === seul)) {
+    if (x.kind === "decision") get(x.project).dec.push(x);
+    else if (x.kind === "followup") get(x.project).notes.push(x);
+    else if (x.kind === "step" && !(x.due && x.due <= bientot)) get(x.project).moi.push(x);
+    else toi.push(x);
+  }
+  AUJ("ready").filter(x => !seul || x.project === seul).forEach(x => get(x.project).ia.push(x));
+  for (const x of AUJ("check").filter(x => !seul || x.project === seul)) (x.kind === "correction" ? get(x.project).corr : x.kind === "proposal" ? get(x.project).prop : ver).push(x);
+  const rang = id => -(proj(id)?.score || 0);
+  return { toi, ver, plans: Object.values(P).sort((a, b) => rang(a.project) - rang(b.project)) };
+}
+const garde = x => !N.off.has(x.key), nIA = P => P.ia.filter(garde).length;
+const reponse = x => (BR["d:" + x.key] || "").trim() || (x.id in N.rep ? N.rep[x.id] : x.recommendation || null);      // null: no answer yet, "": later
+function carte(P, ici) {
+  const id = P.project, h = hk("plan" + id), m = P.meta, nq = P.dec.filter(x => reponse(x) === null).length, ia = nIA(P);
+  const quoi = [P.dec.length && pl(P.dec.length, "{n} question", "{n} questions"), P.ia.length && pl(P.ia.length, "{n} task for an agent", "{n} tasks for an agent"), P.moi.length + P.prop.length && pl(P.moi.length + P.prop.length, "{n} for you", "{n} for you")].filter(Boolean).join(" · ");
+  const q = x => { const r = reponse(x), hx = hk(x.key);
+    return `<div class="pq"><p class="t" id="t-${hx}">${titreMd(x.title)}</p>${x.detail ? `<p class="muted">${enLigne(x.detail)}</p>` : ""}
+      <div class="opts" role="group" aria-labelledby="t-${hx}">${(x.options || []).map((o, i) => `<button type="button" class="btn" id="po${i}-${hx}" data-act="pchoix" data-i="${esc(x.id)}" data-k="${esc(x.key)}" data-v="${esc(o)}" aria-pressed="${r === o}"><span>${enLigne(o)}</span>${o === x.recommendation ? `<small>${T("recommended")}</small>` : ""}</button>`).join("")}<button type="button" class="btn nu" id="pt-${hx}" data-act="pchoix" data-i="${esc(x.id)}" data-k="${esc(x.key)}" data-v="" aria-pressed="${r === ""}">${T("Later")}</button></div>
+      <input class="autre" id="pa-${hx}" data-b="d:${esc(x.key)}" placeholder="${esc(T("Or your own answer"))}" aria-label="${esc(T("Other answer: {t}", { t: x.title }))}" maxlength="300">
+      <details id="pd-${hx}"><summary>${T("More details")}</summary><div class="dit md">${String(x.detail || "").length > 260 ? `<p>${enLigne(x.detail)}</p>` : ""}${x.details ? `<p>${enLigne(x.details)}</p>` : ""}${source(x.source)}${x.notes?.length ? `<p class="small muted">${pl(x.notes.length, "Takes up {n} note left by an agent.", "Takes up {n} notes left by agents.")}</p>` : ""}${bDocs(hx, id, { e: x.title, i: x.id, t: T("Full explanation") })}</div></details></div>`; };
+  const ligne = (x, tag) => { const hx = hk(x.key), plus = (x.detail ? md(x.detail) : "") + (x.criterion ? `<p><b>${T("Done when")}</b> ${enLigne(x.criterion)}</p>` : "") + (x.mission ? `<div><b>${T("Mission")}</b>${md(x.mission)}</div>` : "") + (x.notes?.length ? `<p class="small muted">${pl(x.notes.length, "Takes up {n} note left by an agent.", "Takes up {n} notes left by agents.")}</p>` : "") + source(x.source);
+    return `<li><input type="checkbox" id="pk-${hx}" data-pk="${esc(x.key)}" ${garde(x) ? "checked" : ""}><label for="pk-${hx}">${x.kind === "correction" ? `${T("Correct the card:")} <del>${enLigne(sansRep(String(x.old).replace(/^\s*-\s*(\[[ xX]\]\s*)?/, "")))}</del> → ${x.new ? `<ins>${enLigne(sansRep(x.new))}</ins>` : `<em>${T("line removed, or step ticked")}</em>`}` : titreMd(x.title)}</label><span class="tg">${tag || ""}${tailleTag(x.size)}${x.origin === "proposal" || x.kind === "proposal" ? `<span class="tag">${T("new")}</span>` : ""}</span>${plus ? `<details id="pm-${hx}"><summary>${T("Details")}</summary><div class="dit md">${plus}</div></details>` : ""}</li>`; };
+  const pas = P.dec.length + P.ia.length + P.prop.length + P.corr.length, decoche = [...P.ia, ...P.prop, ...P.corr].filter(x => !garde(x)).length;
+  const etat = m.state === "running" ? `<span class="tag"><span class="dot live"></span>${T("Plan being prepared")}</span>` : `<button type="button" class="btn sm nu" id="pp-${h}" data-act="explorer" data-p="${esc(id)}" title="${esc(T("A read-only agent reads the project and the agents' notes, then prepares its plan"))}">${ico("loupe")}${m.end ? T("Redo the plan") : T("Prepare the plan")}</button>`;
+  return `<article class="plan" id="${h}" aria-labelledby="pn-${h}">
+    <div class="ph">${ici ? `<h2 class="t" id="pn-${h}" tabindex="-1">${T("Plan")}</h2>` : `<a class="t" id="pn-${h}" href="#/projet/${esc(id)}">${esc(P.name)}</a>`}<span class="small muted">${quoi}</span><span class="acts">${etat}</span></div>
+    ${m.summary ? `<p class="res">${enLigne(m.summary)} <span class="small">${m.end ? esc(T("Plan of {when}", { when: quand(m.end) })) : ""}${m.absorbed ? esc(" · " + T("{n} agent notes taken up", { n: m.absorbed })) : ""}</span></p>` : ""}
+    ${P.dec.map(q).join("")}
+    ${P.ia.length ? `<h3>${pl(P.ia.length, "For an agent", "For an agent")}</h3><ul class="ptl">${P.ia.map(x => ligne(x, x.busy ? `<span class="tag">${T("after the current agent")}</span>` : "")).join("")}</ul>` : ""}
+    ${P.prop.length + P.corr.length ? `<h3>${T("To add to the card")}</h3><ul class="ptl">${[...P.prop.map(x => ligne(x, `<span class="tag">${QUI(x)}</span>`)), ...P.corr.map(x => ligne(x))].join("")}</ul>` : ""}
+    ${P.moi.length && !ici ? `<details id="pf-${h}"><summary>${pl(P.moi.length, "{n} step for you on the card", "{n} steps for you on the card")}</summary><ul class="its">${P.moi.map(x => `<li>${item(x, true)}</li>`).join("")}</ul></details>` : ""}
+    ${P.notes.length ? `<details id="pz-${h}"><summary>${pl(P.notes.length, "{n} note left by an agent, for the next plan", "{n} notes left by agents, for the next plan")}</summary><ul class="its">${P.notes.map(x => `<li>${item(x, true)}</li>`).join("")}</ul></details>` : ""}
+    ${pas ? `<div class="pf"><span class="small muted">${[nq && pl(nq, "{n} question without an answer", "{n} questions without an answer"), decoche && pl(decoche, "{n} unticked element will be discarded", "{n} unticked elements will be discarded")].filter(Boolean).join(" · ")}</span>${ia ? `<button type="button" class="btn" id="pv-${h}" data-act="plan" data-p="${esc(id)}" data-l="">${T("Approve without launching")}</button>` : ""}<button type="button" class="btn act" id="pg-${h}" data-act="plan" data-p="${esc(id)}" data-l="${ia ? 1 : ""}">${ia ? ico("play") + pl(ia, "Approve and launch {n} task", "Approve and launch {n} tasks") : T("Approve the plan")}</button></div>` : ""}
+  </article>`;
+}
+async function approuver(id, lancer, seul) {
+  const P = partage(id).plans[0]; if (!P) return;
+  const manque = P.dec.find(x => reponse(x) === null);
+  if (manque) { dire(T("Answer this question, or choose “Later”: {q}", { q: manque.title }), true); document.getElementById("po0-" + hk(manque.key))?.focus(); return; }
+  const d = S.defaults, r = await faire("plan", { project: id, answers: Object.fromEntries(P.dec.map(x => [x.id, reponse(x)])), keep: [...P.ia, ...P.prop, ...P.corr].filter(garde).map(x => x.origin === "card" ? x.raw : x.id), launch: !!lancer, mode: mem.get("mode", d.mode), model: mem.get("model", d.model), budget: d.budget }, null);
+  if (!r) return;
+  P.dec.forEach(x => { delete N.rep[x.id]; delete BR["d:" + x.key]; });
+  if (!seul) dire(r.id ? (r.queued ? T("Plan approved: its agent is queued, it will leave as soon as a place frees up.") : T("Plan approved: an agent is on it. You can close this page.")) : T("Plan approved."));
+  return r;
+}
 
 /* Batch launch. The bar lives outside #vue: a refresh touches neither the settings nor the focus. */
 const choisis = () => AUJ("ready").filter(x => N.sel.has(x.key));
@@ -740,7 +808,7 @@ function vProjet(m, id) {
   const E = p.steps || [], o = E.filter(e => !e.done), f = E.filter(e => e.done), rs = S.runs.filter(r => r.project === id), ordre = [...S.projects].sort(tri.priority[1]), i = ordre.indexOf(p), av = ordre[i - 1], ap = ordre[i + 1];
   const sec = (k, t) => `<section><h2>${t || esc(SECTION(k))}</h2><div class="md lecture">${p.sections[k] ? md(p.sections[k]) : `<p class="muted">${T("Nothing written.")}</p>`}</div></section>`;
   const ligneE = e => { const h = hk(e.raw), k = `e|${id}|${e.raw}`; return `<div class="step ${e.done ? "x" : ""}"><button class="ck" id="ck-${h}" data-act="cocher" data-p="${id}" data-e="${esc(e.raw)}" data-f="${e.done ? "" : 1}" aria-label="${esc((e.done ? T("Reopen") : T("Mark as done")) + ": " + e.title)}">${ico("ok")}</button><span class="t" id="t-${h}" tabindex="-1">${enLigne(e.title)}${e.done ? "" : `<span class="rp"><button class="tag ${e.who === "me" ? "warn" : ""}" id="qt-${h}" data-act="editer" data-k="${esc(k)}" aria-expanded="${N.edit === k}" title="${esc(T("Change who takes it on, the size or the date"))}">${QUI(e)}</button>${tailleTag(e.size)}${pourTag(e.due)}</span>${e.summary ? `<span class="res">${enLigne(e.summary)}</span>` : ""}`}</span><span class="sa">${e.done ? "" : bDocs(h, id, { e: e.raw, t: e.who === "me" ? T("Understand") : "" })}${e.done || e.who === "me" || e.who === "wait" ? "" : `<button class="btn sm" id="cf-${h}" data-act="confier" data-p="${id}" data-e="${esc(e.raw)}">${ico("play")}${T("Hand over")}</button>`}</span></div>${N.edit === k && !e.done ? `<form class="edit" id="ed-${h}" data-f="typer" data-p="${id}" data-e="${esc(e.raw)}" data-k="${esc(k)}" aria-label="${esc(T("Edit the step"))}">${champsQui(k)}<button class="btn sm act" id="ee-${h}">${T("Save")}</button><button type="button" class="btn sm" id="ea-${h}" data-act="editer" data-k="${esc(k)}">${T("Cancel")}</button></form>` : ""}`; };
-  const X = p.explore, Q = [...AUJ("for_you").filter(x => x.kind === "decision"), ...AUJ("ready").filter(x => x.origin === "proposal"), ...AUJ("check").filter(x => x.kind === "correction" || x.kind === "proposal")].filter(x => x.project === id), me = mesure(p);
+  const X = p.explore, PP = partage(id).plans[0], me = mesure(p);
   const explo = X?.state === "failed" ? `<p class="alerte e" style="margin-bottom:10px">${esc(X.message ? T("The exploration failed: {m}", { m: X.message }) : T("The exploration failed."))}</p>` : X?.summary ? `<p class="lecture muted" style="margin-bottom:12px">${enLigne(X.summary)} <span class="small">${esc(T("Explored {when}", { when: X.end ? quand(X.end) : "" }))}${X.cost ? esc(T(", {cost} at API price", { cost: argent(X.cost) })) : ""}</span></p>` : "";
   const A = p.audit || {}, aud = A.message && !A.running ? `<p class="alerte e" style="margin-bottom:10px">${esc(T("The audit failed: {m}", { m: A.message }))}</p>` : A.scores?.length ? `<section class="bloc" id="b-audit"><h2 tabindex="-1">${T("Audit")} <small>${esc(A.score[0] + "/" + A.score[1])}${A.trend ? " · " + esc(A.trend) : ""} · ${esc(quand(A.ts))}</small></h2>${A.boost ? `<p class="lecture"><b>⚡ ${T("10x lever")}</b> ${enLigne(A.boost)}</p>` : ""}<p class="small muted lecture">${enLigne(A.summary)}</p><div class="chips" style="margin-top:8px">${A.scores.map(x => `<span class="tag ${x.score <= 1 ? "warn" : ""}" title="${esc(x.why)}">${esc(x.label)} ${x.score}/5</span>`).join("")}</div><p class="small muted">${T("Its plan is in the proposals above.")}</p></section>` : "";
   const W = p.article || {}, art = W.running ? `<p class="small muted"><span class="dot live"></span>${T("Article being written")}</p>` : W.message ? `<p class="alerte e">${esc(T("The article failed: {m}", { m: W.message }))}</p>` : W.title ? `<p class="small"><b>${esc(W.title)}</b> <span class="muted">${esc(T("{v}/{n} sections backed by a quote, {todo} to complete", { v: W.verified, n: W.sections, todo: W.todo }))}</span>${W.pdf ? ` <button type="button" class="btn sm" data-act="lirearticle" data-p="${id}">${ico("doc")}${T("Open the PDF")}</button>` : ` <span class="alerte e">${esc(T("pdflatex failed: {e}", { e: W.latex_error || "" }))}</span>`}</p>` : "";
@@ -750,10 +818,10 @@ function vProjet(m, id) {
   const autres = Object.keys(p.sections).filter(k => !["goal", "state", "steps", "blockers"].includes(k) && p.sections[k]);
   m.innerHTML = `<div class="fil"><a href="#/projets">${T("Projects")}</a><span>/</span><span class="grow">${esc(p.id)}</span>${av ? `<a class="btn sm" href="#/projet/${av.id}" title="${esc(av.name)}">${T("Previous")}</a>` : ""}${ap ? `<a class="btn sm" href="#/projet/${ap.id}" title="${esc(ap.name)}">${T("Next")}</a>` : ""}</div>
     <div class="phead"><div><h1>${esc(p.name)}</h1><div class="pmeta">${p.sessions.length ? `<span class="tag ok"><span class="dot live"></span>${p.sessions.length > 1 ? T("{n} sessions open", { n: p.sessions.length }) : T("Session open")}</span>` : ""}${echeance(p)}<span class="tag">${esc(T("Last activity {when}", { when: ilya(p.last) }))}</span>${p.report_pending ? `<span class="tag" title="${esc(T("Activity recorded, report not written yet"))}">${T("Report coming")}</span>` : ""}</div></div>
-      <div class="acts"><button class="btn" id="expl" ${X?.state === "running" ? 'aria-disabled="true"' : `data-act="explorer" data-p="${id}"`} title="${esc(T("A read-only agent goes through the project and proposes what comes next"))}">${X?.state === "running" ? `<span class="dot live"></span>${T("Exploration running")}` : ico("loupe") + (X?.state === "failed" ? T("Explore again") : T("Explore"))}</button>${p.folders.length ? `<button class="btn" id="audit" ${A.running ? 'aria-disabled="true"' : `data-act="auditer" data-p="${id}"`} title="${esc(T("A read-only agent scores the project, finds what holds it back and plans the few changes that multiply its progress"))}">${A.running ? `<span class="dot live"></span>${T("Audit running")}` : ico("verif") + T("Audit")}</button>` : ""}${p.folders.length ? `<button class="btn" data-act="editeur" data-p="${id}" data-d="${esc(p.folders[0].path)}">${ico("code")}${T("Editor")}</button>` : ""}<button class="btn act" data-act="confier" data-p="${id}">${ico("play")}${T("Launch an agent")}</button></div></div>
+      <div class="acts"><button class="btn" id="expl" ${X?.state === "running" ? 'aria-disabled="true"' : `data-act="explorer" data-p="${id}"`} title="${esc(T("A read-only agent goes through the project and proposes what comes next"))}">${X?.state === "running" ? `<span class="dot live"></span>${T("Plan being prepared")}` : ico("loupe") + (X?.state === "failed" ? T("Prepare the plan again") : T("Prepare the plan"))}</button>${p.folders.length ? `<button class="btn" id="audit" ${A.running ? 'aria-disabled="true"' : `data-act="auditer" data-p="${id}"`} title="${esc(T("A read-only agent scores the project, finds what holds it back and plans the few changes that multiply its progress"))}">${A.running ? `<span class="dot live"></span>${T("Audit running")}` : ico("verif") + T("Audit")}</button>` : ""}${p.folders.length ? `<button class="btn" data-act="editeur" data-p="${id}" data-d="${esc(p.folders[0].path)}">${ico("code")}${T("Editor")}</button>` : ""}<button class="btn act" data-act="confier" data-p="${id}">${ico("play")}${T("Launch an agent")}</button></div></div>
     <div class="pbar">${barreP(p)}${me ? `<p class="mes">${esc(T("{done} done out of {total}", { done: me.done, total: me.total }) + (me.partial ? T(", {n} more partly", { n: me.partial }) : "") + ", " + sourceM(me))}</p>${me.left?.length ? `<details id="restes"><summary>${T("What is left according to this source")}</summary><ul class="md lecture small" style="padding-left:20px">${me.left.map(x => `<li>${enLigne(x)}</li>`).join("")}</ul></details>` : ""}` : p.measure?.error ? `<p class="mes" style="color:var(--bad)">${esc(p.measure.error)}</p>` : ""}</div>
     ${parc}<div class="cols"><div>
-      ${Q.length || explo ? bloc("prop", T("Proposals"), Q, x => item(x, true), explo && Q.length ? "" : `<p class="muted">${T("No proposal to examine.")}</p>`, explo) : ""}${aud}${redac}
+      ${PP && (PP.dec.length || PP.ia.length || PP.prop.length || PP.corr.length || PP.notes.length) ? (X?.state === "failed" ? explo : "") + `<section class="bloc" id="b-prop">${carte(PP, true)}</section>` : explo}${aud}${redac}
       <section class="bloc" id="b-etapes"><h2 tabindex="-1">${esc(SECTION("steps"))} <small>${pl(o.length, "{n} open", "{n} open")}</small>${p.brief?.state === "running" ? `<span class="tag"><span class="dot live"></span>${T("Explanation running")}</span>` : p.brief?.left ? `<button type="button" class="btn sm" id="expliq" data-act="expliquer" data-p="${id}" title="${esc(T("A read-only agent sums up the stakes, the options and their consequences"))}">${pl(p.brief.left, "Explain {n} decision", "Explain {n} decisions")}</button>` : ""}</h2>${p.brief?.state === "failed" ? `<p class="alerte e">${esc(T("Explaining the decisions failed: {m}", { m: p.brief.message }))}</p>` : ""}${o.map(ligneE).join("") || `<p class="muted">${T("No open step.")}</p>`}
         <form class="ajout n" data-f="etape"><input id="nEtape" data-b="e:${id}" placeholder="${esc(T("Add a step"))}" aria-label="${esc(T("New step"))}" maxlength="300"><button class="btn" id="bEtape">${T("Add")}</button>${champsQui("n|" + id)}</form>${f.length ? `<details id="faites"><summary>${pl(f.length, "{n} step done", "{n} steps done")}</summary>${f.map(ligneE).join("")}</details>` : ""}</section>
       ${sec("state")}${p.sections.blockers ? sec("blockers") : ""}${sec("goal")}${autres.map(k => sec(k, esc(k))).join("")}
@@ -1015,6 +1083,14 @@ const ACT = {
     refus(r); afficher(false); if (!d.p) $("#explorer:not(:disabled), #h-cours")?.focus({ preventScroll: true });
   },
   vider() { N.sel.clear(); afficher(false); $("#h-ready")?.focus(); },
+  pchoix(d) { N.rep[d.i] = d.v; delete BR["d:" + d.k]; afficher(false); },
+  plan: async d => { if (await approuver(d.p, d.l)) afficher(false); },
+  async plans() {
+    const L = partage().plans.filter(P => !P.dec.length && nIA(P)); let n = 0, f = 0;
+    for (const P of L) { const r = await approuver(P.project, true, true); if (r?.id) { n++; if (r.queued) f++; } }
+    if (n) dire(pl(n, "{n} plan approved", "{n} plans approved") + (f ? T(", {n} queued", { n: f }) : "") + T(". You can close this page, they carry on."));
+    afficher(false);
+  },
   lot() {              // what goes to the agents is read before it leaves: the missions come from the explorer
     const X = choisis(), M = X.filter(x => x.mission); if (!M.length) return ACT.lotok();
     const n = new Set(X.map(x => x.project)).size;
@@ -1062,6 +1138,7 @@ document.addEventListener("input", e => {
 document.addEventListener("change", e => {
   const t = e.target;
   if (t.dataset.sel) { t.checked ? N.sel.add(t.dataset.sel) : N.sel.delete(t.dataset.sel); rendreLot(); }
+  if (t.dataset.pk) { t.checked ? N.off.delete(t.dataset.pk) : N.off.add(t.dataset.pk); afficher(false); }
   if (t.id === "lotMode") N.lot.mode = t.value; if (t.id === "lotModele") N.lot.model = t.value; if (t.matches("select")) geste = 0;
   if (t.id === "tri") { F.tri = t.value; mem.set("tri", t.value); resultats(); }
   if (t.id === "dRep" && t.value) {

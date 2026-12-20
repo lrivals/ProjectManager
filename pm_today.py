@@ -26,7 +26,7 @@ def today(projects=None, runs=None, live=None, jobs=None):
     rank = {p["id"]: n for n, p in enumerate(active)}
     names = {p["id"]: p["name"] for p in projects}
     busy = {r["project"] for r in runs if r["status"] in ("running", "queued")}
-    for_you, ready, waiting, running, check = [], [], {}, [], []
+    for_you, ready, waiting, running, check, plans = [], [], {}, [], [], {}
 
     for r in runs:
         who = {"project": r["project"], "name": names.get(r["project"], r["name"])}
@@ -61,6 +61,8 @@ def today(projects=None, runs=None, live=None, jobs=None):
         kept = {pm_tracking.normal(i["title"]): i for i in items if i["kind"] == "step" and i["status"] == "accepted"}
         if raw.get("state") == "running":
             running.append({"kind": "explore", **who, "start": raw.get("start")})
+        plans[pid] = {"summary": raw.get("summary", ""), "state": raw.get("state", ""), "end": raw.get("end"),
+                      "absorbed": raw.get("absorbed", 0), "dropped": raw.get("dropped", []), "busy": pid in busy}
         if pm_brief.read(pid)["state"] == "running":
             running.append({"kind": "brief", **who, "start": pm_brief.read(pid).get("start")})
         merged = {n for d in repos.get(pid, []) for n in d.get("merged", [])}
@@ -93,9 +95,12 @@ def today(projects=None, runs=None, live=None, jobs=None):
         for i in items:
             if i.get("status") != "proposed":
                 continue
-            base = {"key": f"p:{i['id']}", "id": i["id"], **who, "detail": i.get("reason", ""), "source": i.get("source")}
-            if i["kind"] == "decision":
-                base["detail"] = summaries.get(pm_tracking.normal(i["question"])) or base["detail"]
+            base = {"key": f"p:{i['id']}", "id": i["id"], **who, "detail": i.get("reason", ""), "source": i.get("source"),
+                    "notes": i.get("notes", [])}
+            if i["kind"] == "decision":       # plain words first; the technical details apart
+                base["detail"] = (i.get("summary") or summaries.get(pm_tracking.normal(i["question"]))
+                                  or base["detail"])
+                base["details"] = " ".join(x for x in (i.get("details", ""), i.get("reason", "")) if x)
                 for_you.append({**base, "kind": "decision", "title": i["question"], "options": i["options"],
                                 "recommendation": i.get("recommendation", "")})
             elif i["kind"] == "correction":
@@ -135,7 +140,7 @@ def today(projects=None, runs=None, live=None, jobs=None):
     C = {"correction": 0, "report": 1, "proposal": 2, "tracking": 3, "repo": 4, "triage": 5}
     check.sort(key=lambda x: (C[x["kind"]], rank.get(x["project"], 99)))
     return {"for_you": for_you, "ready": ready, "waiting": sorted(waiting.values(), key=lambda g: -len(g["items"])),
-            "running": running, "check": check}
+            "running": running, "check": check, "plans": plans}
 
 
 def show(n=6):
@@ -150,6 +155,13 @@ def show(n=6):
 
     kind = {"question": t("answer the agent"), "decision": t("decide"), "followup": t("an agent's follow-up"),
             "pr": t("review the PR"), "job": t("approve the job (`pm job approve`)")}
+    notes = {}
+    for x in j["for_you"]:
+        if x["kind"] == "followup":
+            notes.setdefault(x["project"], []).append(x)
+    j["for_you"] = [x for x in j["for_you"] if x["kind"] != "followup"] + [
+        {**xs[0], "title": t("{n} note(s) left by agents, folded into the next plan (`pm explore {p}`)",
+                             n=len(xs), p=p), "kind": "notes"} for p, xs in notes.items()]
     block(t("FOR YOU"), j["for_you"], lambda x: f"[{x['project']}] " + (f"{kind[x['kind']]}: " if x["kind"] in kind else "")
           + x["title"] + size.get(x.get("size"), "") + (t(" — before {d}", d=x["due"]) if x.get("due") else "")
           + (f" → {' / '.join(x['options'])}" if x.get("options") else "") + (f" [{x['id']}]" if x.get("id") else ""))
