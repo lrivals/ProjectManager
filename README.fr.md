@@ -10,9 +10,13 @@ chaque jour ce qui t'attend, ce qu'un agent peut faire seul, et ce qui est bloqu
   sessions. À la fin d'une session, un petit modèle rédige un compte rendu de 2 à 4 phrases et met la fiche à jour.
 - **Étapes typées.** Chaque étape dit qui peut la finir : `@ia` (un agent, seul, sur ce PC), `@toi` (décision,
   relecture, réunion), `@attente(cause)` (matériel, tiers). L'interface les trie pour toi.
-- **Propositions avec preuve.** Un agent en lecture seule explore un projet et propose les quelques étapes qui comptent,
-  les décisions à prendre et les corrections de la fiche. Chaque proposition cite un fichier ; un programme vérifie que
-  la citation y est, sinon elle est écartée. Rien n'entre dans une fiche sans ton clic.
+- **D'abord un plan, approuvé en un geste.** Un agent en lecture seule lit un projet et les notes que les agents
+  précédents t'ont laissées, fusionne les doublons et prépare son plan : les quelques questions que toi seul peux
+  trancher (une question claire en mots simples, deux à quatre réponses, un conseil quand les faits le permettent, les
+  détails techniques repliés), puis les tâches. Chaque élément cite un fichier ou une note d'agent ; un programme
+  vérifie la citation, sinon il est écarté. Tu réponds, tu décoches ce que tu ne veux pas, tu approuves : un agent fait
+  toutes les tâches du projet avec tes réponses, et ne revient pas à la fin avec les mêmes questions. Rien n'entre dans
+  une fiche sans ton clic.
 - **Des fiches qui restent justes.** Chaque nuit, les fiches qui ont le plus changé sont relues contre les fichiers du
   projet, même s'il est occupé : une ligne que les fichiers contredisent t'arrive en correction, avec sa citation. Un
   compte rendu qui nomme une étape sans pouvoir la citer propose la ligne la plus proche au lieu de deviner.
@@ -60,8 +64,9 @@ pour mettre à jour.
 
 ## Au quotidien
 
-Ouvre `pm ui`. La page **Aujourd'hui** suffit la plupart du temps ; sans navigateur, `pm now` dit la même chose. Les
-pages Projets, Frise, Agents, Machine et Journal donnent le reste. Chaque projet montre son **parcours** : les jalons
+Ouvre `pm ui`. La page **Aujourd'hui** suffit la plupart du temps : ce qui t'attend maintenant, puis un **plan** par
+projet (ses questions, ses tâches cochées d'avance, *Approuver et lancer*) ; sans navigateur, `pm now` dit la même
+chose. Le menu n'a que trois onglets : Aujourd'hui, Projets (avec Frise et Journal), Agents (avec Machine). Chaque projet montre son **parcours** : les jalons
 sur une ligne à travers le temps, chaque décision et chaque ajout relié au jalon suivant, chaque nœud nommé en quelques
 mots simples (`pm story`, haiku, un appel pour tous les projets quand une frise change). Raccourcis : `Ctrl K` aller à, `/` rechercher, `N` lancer un
 agent.

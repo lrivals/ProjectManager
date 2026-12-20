@@ -14,8 +14,9 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import TMP, ag, pm  # noqa: E402
+from common import TMP, ag, pm, pm_ui  # noqa: E402
 import pm_explore as x  # noqa: E402
+import pm_today  # noqa: E402
 import pm_tracking  # noqa: E402
 
 FAKE, SCENARIO, CALLS = TMP / "claude-explore", TMP / "scenario.json", TMP / "calls-explore.jsonl"
@@ -210,7 +211,7 @@ class Vetting(Base):
 
     def test_ceilings(self):
         e = self.explore([step(f"Distinct work number {i}") for i in range(9)])
-        self.assertEqual((len(e["items"]), e["discarded"]), (6, 3))
+        self.assertEqual((len(e["items"]), e["discarded"]), (8, 1))
 
 
 class Decisions(Base):
@@ -553,6 +554,83 @@ class Terminal(Base):
         two = [self.p, self.project(self.id + "-b", self.dir / "docs")]
         with mock.patch.object(pm, "all_projects", return_value=two):
             self.assertIn("1 project(s) explored out of 2. Stopped beyond 70%", self.cli("--all"))
+
+class Plans(Base):
+    """The exploration is the project's plan: it folds the agents' notes, then the user settles it in one gesture."""
+    MERGE, TMPDIR, PROFILE = ("Relire puis fusionner la branche feat-x", "Supprimer le dossier tmp/figures à la main",
+                              "Choisir le profil generic ou embedded pour les fiches")
+
+    def run_with_notes(self, rid, end, *texts):
+        (ag.RUNS / rid).mkdir(parents=True, exist_ok=True)
+        ag.save_run({"id": rid, "project": self.id, "name": self.id, "status": "done", "mission": "m", "steps": [],
+                     "created": end - 60, "start": end - 60, "end": end, "turns": 1, "cost": 0, "folder": str(self.dir),
+                     "worktree": False, "sid": rid, "for_you": [{"text": s, "done": False} for s in texts]})
+
+    def test_notes_folded_into_the_plan(self):
+        now = time.time()
+        self.run_with_notes(f"20261201-100000-{Base.n:04x}", now - 3600, self.MERGE, self.TMPDIR)
+        self.run_with_notes(f"20261202-100000-{Base.n:04x}", now, self.PROFILE, self.MERGE)      # most recent: A1, A2
+        given = x.notes(self.id)
+        self.assertEqual([(n["label"], n["text"], len(n["at"])) for n in given],
+                         [("A1", self.PROFILE, 1), ("A2", self.MERGE, 2), ("A3", self.TMPDIR, 1)])
+        merge = step("Relire et fusionner la branche feat-x", who="me", notes=["A2"],
+                     source={"file": "a2", "excerpt": "fusionner la branche feat-x"})
+        choose = decision(question="Quel profil pour les fiches ?", options=["generic", "embedded"],
+                          notes=["A1"], source={"file": "A1", "excerpt": "invented excerpt, not in the note"})
+        scenario({**answer([merge], [decision(notes=["A1"]), choose]), "dropped_notes": [{"note": "A9", "reason": "?"}]})
+        e = x.run(self.id)
+        self.assertIn("\nA3: " + self.TMPDIR, calls()[-1]["prompt"])
+        m, d = e["items"]                          # the decision quoting a false excerpt of a note is thrown away
+        self.assertEqual((m["source"]["note"], m["notes"]), (True, [self.MERGE]))
+        self.assertEqual((d["notes"], d["summary"], d["details"]), ([self.PROFILE], "", ""))
+        self.assertEqual(e["absorbed"], 2)
+        left = [(r["id"][:8], a["text"]) for r in ag.all_runs() if r["project"] == self.id
+                for a in r["for_you"] if not a["done"]]
+        self.assertEqual(left, [("20261201", self.TMPDIR)])                    # not covered: still shown
+        scenario({**answer(), "dropped_notes": [{"note": "A1", "reason": "Already removed."}]})
+        e = x.run(self.id)
+        self.assertEqual((e["absorbed"], e["dropped"]), (1, [{"text": self.TMPDIR, "why": "Already removed."}]))
+        self.assertEqual(x.notes(self.id), [])
+
+    def test_plain_words_and_details(self):
+        e = self.explore([], [decision(summary="Le dépôt devient public : il lui faut une licence.",
+                                       details="MIT est la plus courte ; Apache-2.0 protège des brevets.")])
+        j = pm_today.today()
+        dec = next(i for i in j["for_you"] if i["kind"] == "decision" and i["project"] == self.id)
+        self.assertEqual(dec["detail"], "Le dépôt devient public : il lui faut une licence.")
+        self.assertEqual(dec["details"], "MIT est la plus courte ; Apache-2.0 protège des brevets. Blocks the publication.")
+        self.assertEqual(j["plans"][self.id]["summary"], e["summary"])
+
+    def test_approve_in_one_gesture(self):
+        self.p.sections["steps"] += "\n- [ ] Clean the build folder @ai @size(S)"
+        self.p.save()
+        e = self.explore([step(), step("Measure on the board", who="me"),
+                          step("Write a useless page", source={"file": "TRACKING.md", "excerpt": "Nothing to see here"})],
+                         [decision()])
+        a, me, useless, dec = e["items"]
+        plan = {"project": self.id, "keep": ["Clean the build folder @ai @size(S)", a["id"], me["id"]]}
+        with self.assertRaises(ag.Refused):                                    # every question gets an answer first
+            pm_ui.do_plan(plan)
+        with mock.patch.object(ag, "launch", return_value={"id": "r1", "status": "queued"}) as launch:
+            out = pm_ui.do_plan({**plan, "answers": {dec["id"]: "MIT"}, "model": "sonnet"})
+        self.assertEqual(out, {"decided": 1, "tasks": 2, "id": "r1", "queued": True})
+        (p, mission, steps, model, *_), k = launch.call_args
+        self.assertEqual(steps, ["Clean the build folder @ai @size(S)",
+                                 "Write the test bench of the uart_rx module @ai @size(M)"])
+        self.assertIn("- Which licence for the repository? → MIT", mission)
+        self.assertEqual(model, "sonnet")
+        self.assertIn("Read src/uart_rx.v then write the test.", k["details"])
+        self.assertEqual({i["id"]: i["status"] for i in x.read(self.id)["items"]},
+                         {a["id"]: "accepted", me["id"]: "accepted", useless["id"]: "rejected", dec["id"]: "decided"})
+        self.assertIn("Measure on the board @me @size(M)", self.opened())
+
+    def test_later_and_nothing_to_launch(self):
+        e = self.explore([], [decision()])
+        with mock.patch.object(ag, "launch") as launch:
+            out = pm_ui.do_plan({"project": self.id, "answers": {e["items"][0]["id"]: ""}})
+        launch.assert_not_called()
+        self.assertEqual(out["tasks"], 0)
+        self.assertTrue(any(s.startswith("Which licence for the repository? @wait") for s in self.opened()))
 
 
 if __name__ == "__main__":
