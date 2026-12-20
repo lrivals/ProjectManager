@@ -61,7 +61,9 @@ pour mettre à jour.
 ## Au quotidien
 
 Ouvre `pm ui`. La page **Aujourd'hui** suffit la plupart du temps ; sans navigateur, `pm now` dit la même chose. Les
-pages Projets, Frise, Agents, Machine et Journal donnent le reste. Raccourcis : `Ctrl K` aller à, `/` rechercher, `N` lancer un
+pages Projets, Frise, Agents, Machine et Journal donnent le reste. Chaque projet montre son **parcours** : les jalons
+sur une ligne à travers le temps, chaque décision et chaque ajout relié au jalon suivant, chaque nœud nommé en quelques
+mots simples (`pm story`, haiku, un appel pour tous les projets quand une frise change). Raccourcis : `Ctrl K` aller à, `/` rechercher, `N` lancer un
 agent.
 
 Les commandes acceptent aussi les noms français des options (`pm report <id> "…" --jalon "…" --fait "…" --etape "…"`,

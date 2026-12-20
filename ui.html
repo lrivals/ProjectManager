@@ -185,6 +185,19 @@ td .prog { width: 170px; }
 .phead h1 { font: 600 clamp(24px, 3vw, 34px)/1.15 var(--serif); letter-spacing: -.01em; text-wrap: balance; max-width: 24em; }
 .phead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px 32px; }
 .pmeta { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; }
+/* a project's path: decisions above, milestones on the line, additions below */
+.parc { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); scrollbar-width: thin; }
+.parc > div { position: relative; height: 336px; }
+.parc svg { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.parc .ax { stroke: var(--line-2); stroke-width: 3; stroke-linecap: round; } .parc .li { fill: none; stroke: var(--c); stroke-width: 1.5; opacity: .55; }
+.pn { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; padding: 0; border: 0; background: none; cursor: default; display: grid; place-items: center; }
+.pn::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px var(--panel); transition: transform 160ms var(--ease-out); }
+.pn.MILESTONE::before { width: 15px; height: 15px; border-radius: 3px; transform: rotate(45deg); } .pn:hover::before, .pn:focus-visible::before { transform: scale(1.3); } .pn.MILESTONE:hover::before, .pn.MILESTONE:focus-visible::before { transform: rotate(45deg) scale(1.3); }
+.pn.bout::before { background: var(--panel); border: 3px solid var(--line-2); } .pn.fin::before { width: 16px; height: 16px; background: var(--panel); border: 3px solid var(--ink); }
+.pn em { position: absolute; top: -4px; left: 19px; padding: 0 2px; background: var(--panel); font: 600 10px/1 var(--sans); color: var(--muted); }
+.pl { position: absolute; transform: translateX(-50%); padding: 1px 4px; border-radius: 4px; background: var(--panel); font-size: 12px; line-height: 1.3; text-align: center; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pl.DECISION { transform: translate(-50%, -100%); } .pl.MILESTONE { font-weight: 600; } .pl.provisoire { color: var(--muted); font-style: italic; }
+.pd, .ps { position: absolute; transform: translateX(-50%); font-size: 11px; color: var(--faint); white-space: nowrap; } .ps { padding: 0 4px; background: var(--panel); }
 .pbar { margin: 22px 0 30px; } .pbar .bar { height: 6px; border-radius: 3px; }
 .cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 48px; align-items: start; }
 .cols section { margin-bottom: 36px; } .cols h2 { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 15px; font-weight: 600; }
@@ -683,6 +696,43 @@ function bulle(e) {
 }
 ["mouseover", "focusin"].forEach(n => document.addEventListener(n, bulle)); addEventListener("scroll", () => $("#tip").classList.remove("on"), { passive: true });
 
+/* ───────── A project's path: nodes and links over time ───────── */
+const PY = { DECISION: 64, MILESTONE: 156, ADDED: 248 }, PSCROLL = {};
+const resumeP = t => { const w = String(t).replace(/[`*_]/g, "").split(/\s[:;—–(]|,\s|\.\s/)[0].trim().split(/\s+/); return w.slice(0, 5).join(" ") + (w.length > 5 ? "…" : ""); };
+const silence = j => j < 14 ? T("{n} d", { n: j }) : j < 61 ? T("{n} wk", { n: Math.round(j / 7) }) : T("{n} mo", { n: Math.round(j / 30) });
+function parcours(p, large) {
+  const N = new Map();
+  for (const e of p.timeline) if (e.type in PY) { const k = `${e.date}|${e.type}`; (N.get(k) || N.set(k, { k, date: e.date, type: e.type, E: [] }).get(k)).E.push(e); }
+  if (!N.size) return "";
+  const jours = [...new Set([...N.values()].map(n => n.date))].sort(), auj = minuit(), ecartJ = (a, b) => Math.round((date(b) - date(a)) / JOUR);
+  const debut = p.since && p.since < jours[0] ? p.since : jours[0], cols = jours.length + 2;
+  const pas = Math.min(210, Math.max(128, (large - 60) / cols)), X = {}, S = [];
+  let x = 46, av = debut;
+  for (const d of [...jours, null]) {                     // one column per active day, a little more room after a silence
+    const j = d ? ecartJ(av, d) : Math.round((auj - date(av)) / JOUR);
+    const z = j > 10 ? 34 : 0; if (z) S.push([x + (pas + z) / 2, silence(j)]); x += pas + z;
+    if (d) X[d] = x; av = d || av;
+  }
+  const fin = x, H = [], L = [], y0 = PY.MILESTONE, jalons = jours.filter(d => N.has(`${d}|MILESTONE`));
+  const noeud = (n, x, y, mots, prov) => { bulles.push({ p: { name: `${court(n.date)} · ${mots}` }, E: n.E });
+    H.push(`<button type="button" class="pn ${n.type}" style="left:${x}px;top:${y}px" data-tip="${bulles.length - 1}" aria-label="${esc(`${TYPE[n.type]}, ${court(n.date)}: ${mots}. ${n.E.map(e => e.text).join(" ")}`)}">${n.E.length > 1 ? `<em>${n.E.length}</em>` : ""}</button>`
+      + `<span class="pl ${n.type} ${prov ? "provisoire" : ""}" style="left:${x}px;top:${n.type === "DECISION" ? y - 15 : y + 15}px;max-width:${pas - 14}px">${esc(mots)}</span>`); };
+  for (const n of N.values()) {
+    const x1 = X[n.date], y1 = PY[n.type], mots = p.story?.[n.k] || resumeP(n.E[0].text);
+    if (n.type !== "MILESTONE") { const cible = jalons.find(d => d >= n.date), x2 = cible ? X[cible] : fin, m = (y1 + y0) / 2;      // joins the next milestone
+      L.push(`<path class="li ${n.type}" d="M${x1} ${y1} C${x1} ${m} ${x2} ${m} ${x2} ${y0}"/>`); }
+    noeud(n, x1, y1, mots, !p.story?.[n.k]);
+  }
+  const bout = (x, cls, mots, sous) => `<button type="button" class="pn ${cls}" style="left:${x}px;top:${y0}px" aria-label="${esc(mots + ", " + sous)}"></button><span class="pl" style="left:${x}px;top:${y0 + 15}px;max-width:${pas - 14}px"><b>${esc(mots)}</b><br><span class="muted">${esc(sous)}</span></span>`;
+  H.push(bout(46, "bout", T("Start"), court(debut)), bout(fin, "fin", T("Today"), texteP(p)));
+  H.push(...jours.map(d => `<span class="pd" style="left:${X[d]}px;bottom:10px">${esc(court(d))}</span>`), ...S.map(([x, t]) => `<span class="ps" style="left:${x}px;top:${y0 - 24}px">${esc(t)}</span>`));
+  return `<div class="parc" id="parc-${esc(p.id)}"><div style="width:${fin + 70}px"><svg width="${fin + 70}" height="336" aria-hidden="true"><line class="ax" x1="46" y1="${y0}" x2="${fin}" y2="${y0}"/>${L.join("")}</svg>${H.join("")}</div></div>`;
+}
+function caler(id) {                // keep where the user scrolled the path, the most recent end otherwise
+  const e = document.getElementById("parc-" + id); if (!e) return;
+  e.scrollLeft = PSCROLL[id] ?? e.scrollWidth; e.addEventListener("scroll", () => { PSCROLL[id] = e.scrollLeft; $("#tip").classList.remove("on"); }, { passive: true });
+}
+
 /* ───────── One project ───────── */
 let DEP = {}, TP = "tous";
 function vProjet(m, id) {
@@ -696,12 +746,13 @@ function vProjet(m, id) {
   const W = p.article || {}, art = W.running ? `<p class="small muted"><span class="dot live"></span>${T("Article being written")}</p>` : W.message ? `<p class="alerte e">${esc(T("The article failed: {m}", { m: W.message }))}</p>` : W.title ? `<p class="small"><b>${esc(W.title)}</b> <span class="muted">${esc(T("{v}/{n} sections backed by a quote, {todo} to complete", { v: W.verified, n: W.sections, todo: W.todo }))}</span>${W.pdf ? ` <button type="button" class="btn sm" data-act="lirearticle" data-p="${id}">${ico("doc")}${T("Open the PDF")}</button>` : ` <span class="alerte e">${esc(T("pdflatex failed: {e}", { e: W.latex_error || "" }))}</span>`}</p>` : "";
   const redac = p.folders.length ? `<section class="bloc" id="b-article"><h2 tabindex="-1">${T("Article")}</h2><p class="small muted">${T("A read-only agent writes a LaTeX article from the project's files: every section quotes its sources, what is missing stays marked to complete.")}</p>${art}<div class="acts"><button type="button" class="btn" data-act="rediger" data-p="${id}" data-k="report" ${W.running ? "disabled" : ""}>${ico("doc")}${T("Technical report")}</button><button type="button" class="btn" data-act="rediger" data-p="${id}" data-k="paper" ${W.running ? "disabled" : ""}>${ico("doc")}${T("Article draft")}</button></div></section>` : "";
   const TL = p.timeline.filter(e => TP === "tous" || e.type === TP).reverse(); let mois = "";
+  const pc = parcours(p, m.clientWidth), parc = pc ? `<section class="bloc" id="b-parcours"><h2 tabindex="-1">${T("Path")} <small>${["DECISION", "MILESTONE", "ADDED"].map(k => `<span class="m ${k}" style="display:inline-block;margin:0 5px 0 8px"></span>${TYPE[k]}`).join("")} · ${T("each decision and addition joins the next milestone")}</small></h2>${pc}</section>` : "";
   const autres = Object.keys(p.sections).filter(k => !["goal", "state", "steps", "blockers"].includes(k) && p.sections[k]);
   m.innerHTML = `<div class="fil"><a href="#/projets">${T("Projects")}</a><span>/</span><span class="grow">${esc(p.id)}</span>${av ? `<a class="btn sm" href="#/projet/${av.id}" title="${esc(av.name)}">${T("Previous")}</a>` : ""}${ap ? `<a class="btn sm" href="#/projet/${ap.id}" title="${esc(ap.name)}">${T("Next")}</a>` : ""}</div>
     <div class="phead"><div><h1>${esc(p.name)}</h1><div class="pmeta">${p.sessions.length ? `<span class="tag ok"><span class="dot live"></span>${p.sessions.length > 1 ? T("{n} sessions open", { n: p.sessions.length }) : T("Session open")}</span>` : ""}${echeance(p)}<span class="tag">${esc(T("Last activity {when}", { when: ilya(p.last) }))}</span>${p.report_pending ? `<span class="tag" title="${esc(T("Activity recorded, report not written yet"))}">${T("Report coming")}</span>` : ""}</div></div>
       <div class="acts"><button class="btn" id="expl" ${X?.state === "running" ? 'aria-disabled="true"' : `data-act="explorer" data-p="${id}"`} title="${esc(T("A read-only agent goes through the project and proposes what comes next"))}">${X?.state === "running" ? `<span class="dot live"></span>${T("Exploration running")}` : ico("loupe") + (X?.state === "failed" ? T("Explore again") : T("Explore"))}</button>${p.folders.length ? `<button class="btn" id="audit" ${A.running ? 'aria-disabled="true"' : `data-act="auditer" data-p="${id}"`} title="${esc(T("A read-only agent scores the project, finds what holds it back and plans the few changes that multiply its progress"))}">${A.running ? `<span class="dot live"></span>${T("Audit running")}` : ico("verif") + T("Audit")}</button>` : ""}${p.folders.length ? `<button class="btn" data-act="editeur" data-p="${id}" data-d="${esc(p.folders[0].path)}">${ico("code")}${T("Editor")}</button>` : ""}<button class="btn act" data-act="confier" data-p="${id}">${ico("play")}${T("Launch an agent")}</button></div></div>
     <div class="pbar">${barreP(p)}${me ? `<p class="mes">${esc(T("{done} done out of {total}", { done: me.done, total: me.total }) + (me.partial ? T(", {n} more partly", { n: me.partial }) : "") + ", " + sourceM(me))}</p>${me.left?.length ? `<details id="restes"><summary>${T("What is left according to this source")}</summary><ul class="md lecture small" style="padding-left:20px">${me.left.map(x => `<li>${enLigne(x)}</li>`).join("")}</ul></details>` : ""}` : p.measure?.error ? `<p class="mes" style="color:var(--bad)">${esc(p.measure.error)}</p>` : ""}</div>
-    <div class="cols"><div>
+    ${parc}<div class="cols"><div>
       ${Q.length || explo ? bloc("prop", T("Proposals"), Q, x => item(x, true), explo && Q.length ? "" : `<p class="muted">${T("No proposal to examine.")}</p>`, explo) : ""}${aud}${redac}
       <section class="bloc" id="b-etapes"><h2 tabindex="-1">${esc(SECTION("steps"))} <small>${pl(o.length, "{n} open", "{n} open")}</small>${p.brief?.state === "running" ? `<span class="tag"><span class="dot live"></span>${T("Explanation running")}</span>` : p.brief?.left ? `<button type="button" class="btn sm" id="expliq" data-act="expliquer" data-p="${id}" title="${esc(T("A read-only agent sums up the stakes, the options and their consequences"))}">${pl(p.brief.left, "Explain {n} decision", "Explain {n} decisions")}</button>` : ""}</h2>${p.brief?.state === "failed" ? `<p class="alerte e">${esc(T("Explaining the decisions failed: {m}", { m: p.brief.message }))}</p>` : ""}${o.map(ligneE).join("") || `<p class="muted">${T("No open step.")}</p>`}
         <form class="ajout n" data-f="etape"><input id="nEtape" data-b="e:${id}" placeholder="${esc(T("Add a step"))}" aria-label="${esc(T("New step"))}" maxlength="300"><button class="btn" id="bEtape">${T("Add")}</button>${champsQui("n|" + id)}</form>${f.length ? `<details id="faites"><summary>${pl(f.length, "{n} step done", "{n} steps done")}</summary>${f.map(ligneE).join("")}</details>` : ""}</section>
@@ -716,7 +767,7 @@ function vProjet(m, id) {
         <div class="r"><span>${T("With")}</span><span>${esc(p.collab || "solo")}</span></div><div class="r"><span>${T("Since")}</span><span>${p.since ? date(p.since).toLocaleDateString(LOC, { day: "numeric", month: "long", year: "numeric" }) : "—"}</span></div><div class="r"><span>${T("Folder")}</span><span class="small">${p.folders.map(d => esc(d.path.replace(/^\/home\/[^/]+/, "~"))).join("<br>") || T("not found")}</span></div></div></section>
       <section><h2>${T("Agents")}</h2>${rs.length ? `<div class="liste">${rs.slice(0, 8).map(r => `<a href="#/agents/${r.id}"><span class="dot ${etat(r)[1]}" title="${esc(etat(r)[0])}"></span><span class="tx">${esc(intitule(r))}</span><span class="muted small">${quand(r.created)}</span></a>`).join("")}</div>` : `<p class="muted small">${T("No agent launched on this project.")}</p>`}</section>
       <section id="depots"></section></aside></div>`;
-  depots(id);
+  caler(id); depots(id);
 }
 async function depots(id) {
   const ci = d => DEP[id]?.find(x => x.name === d.name)?.commits || [], info = d => [d.changes && pl(d.changes, "{n} uncommitted file", "{n} uncommitted files"), d.unpushed && pl(d.unpushed, "{n} unpushed commit", "{n} unpushed commits")].filter(Boolean).join(", ");

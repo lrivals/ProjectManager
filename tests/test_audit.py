@@ -86,6 +86,18 @@ class Facts(Base):
         self.assertIn("guides: docs/ARCHITECTURE.md", text)
         self.assertIn("mermaid in 1 doc(s)", text)
 
+    def test_language_models(self):
+        (self.dir / "src").mkdir(exist_ok=True)
+        (self.dir / "src" / "agent.py").write_text('import anthropic\nMODEL = "claude-3-5-sonnet-20241022"\n',
+                                                  encoding="utf-8")
+        (self.dir / "src" / "run.py").write_text('cmd = ["claude", "-p", "--model", "haiku"]\n', encoding="utf-8")
+        (self.dir / "notes.md").write_text("import openai, claude-2.1\n", encoding="utf-8")   # not code: not read
+        text = "\n".join(au.facts(self.p))
+        self.assertIn("calls a language model: Claude API in src/agent.py; Claude CLI in src/run.py", text)
+        self.assertIn("model ids of an earlier generation: claude-3-5-sonnet-20241022 in src/agent.py", text)
+        self.assertNotIn("another LLM", text)
+        self.assertNotIn("claude-2.1", text)
+
     def test_without_git(self):
         text = "\n".join(au.facts(self.p))
         self.assertIn("(no git)", text)

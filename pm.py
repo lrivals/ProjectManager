@@ -13,6 +13,7 @@ Principle: COLLECTING is deterministic (zero tokens); the AI is called once per 
     Read-only (pm_explore.py)      ->  next steps and card checks, state/proposals/
               (pm_audit.py)        ->  audit + 10x improvement plan, state/audits/
               (pm_article.py)      ->  LaTeX articles of a project, articles/<id>/
+    Path      (pm_story.py)        ->  a few simple words per node of the timeline, state/story/
 
 Quick use:
     pm init                       first run: language, projects folder, discover your projects
@@ -25,6 +26,7 @@ Quick use:
     pm article [id] [--kind report|paper] [--lang en|fr] [--force|--show|--open]   LaTeX article (.tex + .pdf)
     pm start <id> / pm end <id>   manual session (outside Claude Code)
     pm log <id> DECISION "text"   add an event to the timeline
+    pm story [id] [--show]        name the nodes of the projects' paths in simple words (small model, cached)
     pm report <id> "summary" [--milestone|--decision|--added "..."] [--progress N]
               [--state "..."] [--stale "..."] [--done "step"] [--step "..."] [--blocker "..."] [--unblock "..."]
     pm docs                       (re)write the CLAUDE.local.md instructions in the projects
@@ -95,6 +97,8 @@ DEFAULT_CONFIG = {
     "docs_root": str(Path.home()),  # relative project paths start here
     "idle_minutes": 60,            # inactivity that closes an inferred session
     "model_session": "haiku",      # end-of-session report
+    "story_model": "",             # words of the projects' paths ("" = model_session); story_auto: named during the scan
+    "story_auto": True,
     "model_weekly": "sonnet",      # weekly review + priorities
     "llm_cmd": ["claude", "-p", "--model", "{model}"],
     "auto_summarize": True,
@@ -828,8 +832,14 @@ def online():
         return False
 
 
-def llm(prompt, model):
-    """Returns (text, error, tokens); text is None on failure."""
+def json_object(**fields):
+    """JSON schema of an object whose fields are all required and the only ones allowed (Claude's structured output)."""
+    return {"type": "object", "additionalProperties": False, "required": list(fields), "properties": fields}
+
+
+def llm(prompt, model, schema=None):
+    """Returns (text, error, tokens); text is None on failure. `schema`: with Claude's CLI, the answer is forced to
+    follow it (structured output) and the text is that JSON; another program only gets the prompt."""
     c = cfg()
     cmd = [a.replace("{model}", model) for a in c["llm_cmd"]]
     if not (shutil.which(cmd[0]) or os.access(cmd[0], os.X_OK)):
@@ -840,7 +850,7 @@ def llm(prompt, model):
     if Path(cmd[0]).name == "claude":
         if not online():
             return None, t("offline"), 0
-        cmd += LLM_LIGHT
+        cmd += LLM_LIGHT + (["--json-schema", json.dumps(schema, ensure_ascii=False)] if schema else [])
     try:
         r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=300,
                            cwd=str(HOME), env=dict(os.environ, PM_INTERNAL="1"))
@@ -855,7 +865,9 @@ def llm(prompt, model):
             u = d.get("usage") or {}
             tokens = sum(int(u.get(k) or 0) for k in ("input_tokens", "cache_creation_input_tokens",
                                                       "cache_read_input_tokens", "output_tokens"))
-            txt, bad = str(d.get("result") or ""), bad or bool(d.get("is_error"))
+            out = d.get("structured_output")
+            txt = json.dumps(out, ensure_ascii=False) if isinstance(out, dict) else str(d.get("result") or "")
+            bad = bad or bool(d.get("is_error"))
     if bad:
         return None, " ".join((txt.strip() or r.stderr.strip() or f"code {r.returncode}").split())[-300:], tokens
     return txt, "", tokens
@@ -873,7 +885,7 @@ def parse_json(txt):
         return None
 
 
-SUMMARY_PROMPT = """You are the writer of {user}'s ProjectManager. Answer ONLY with a JSON object. Write every text value \
+SUMMARY_PROMPT = """You are the writer of {user}'s ProjectManager. Answer with a JSON object. Write every text value \
 in {language}.
 
 CURRENT PROJECT CARD:
@@ -912,6 +924,12 @@ FULL_AUTONOMY = """
 - {user} gave this project full autonomy: reviewing, testing, merging or pushing work is @{ai}. @{me} only for what \
 is irreversible, needs the hardware, costs money or is sent to someone."""
 SUMMARY_CARD, TICKED_SHOWN = 9000, 6
+_STR, _STRS = {"type": "string"}, {"type": "array", "items": {"type": "string"}}
+_EVENT = {"type": "string", "enum": ["DECISION", "ADDED", "MILESTONE"]}
+SUMMARY_SCHEMA = json_object(
+    report=_STR, events={"type": "array", "items": json_object(type=_EVENT, text=_STR)},
+    progress={"type": ["integer", "null"]}, state={"type": ["array", "null"], "items": {"type": "string"}},
+    done=_STRS, new=_STRS, unblocked=_STRS)
 
 
 def summary_card(p):
@@ -963,7 +981,7 @@ def _summarize(pid):
         n_files=d.get("n_files", 0), files="\n".join(d["files"][:25]) or "(none)",
         notes="\n".join(d.get("notes", []))[-3000:] or "(none)",
         already="\n".join(already[-12:]) or "(nothing)", **markers())
-    txt, err, tokens = llm(prompt, cfg()["model_session"])
+    txt, err, tokens = llm(prompt, cfg()["model_session"], SUMMARY_SCHEMA)
     res = parse_json(txt)
     if not res:
         err = err or t("unreadable answer")
@@ -1330,6 +1348,9 @@ def catch_up():
     night = (auto.get("explore"), jload(STATE / "checks.json", {}).get("day"))      # exploration, check of the cards
     if cfg()["explore_auto"] and n.hour >= 2 and any(day != today() for day in night):
         detach("explore-auto")
+    import pm_story                             # words of the paths: only when the timelines got new nodes
+    if cfg().get("story_auto", True) and cfg()["auto_summarize"] and pm_story.due() and quota_ok() and online():
+        detach("story", "--auto")
     import pm_agents                            # the queue moves on even if a watcher crashed
     pm_agents.advance_queue()
     with contextlib.suppress(Exception):        # heavy jobs: start what fits, even if every watcher died
@@ -1595,7 +1616,7 @@ def new_project(pid, name, path, status="active"):
     return p
 
 
-DRAFT_PROMPT = """You set up a project card for {user}'s ProjectManager. Answer ONLY with a JSON object. Write every \
+DRAFT_PROMPT = """You set up a project card for {user}'s ProjectManager. Answer with a JSON object. Write every \
 text value in {language}. Use only what the material below shows; never invent people, dates or results.
 
 PROJECT FOLDER: {path}
@@ -1616,6 +1637,8 @@ Produce:
  "blockers": ["open questions or blockers seen in the material, or an empty list"],
  "events": [{{"date": "YYYY-MM-DD", "type": "MILESTONE|DECISION|ADDED", "text": "< 120 characters"}}]}}
 5 to 15 events, the most significant ones from the git log, oldest first; not a dump of commits."""
+DRAFT_SCHEMA = json_object(name=_STR, goal=_STR, state=_STRS, progress={"type": "integer"}, steps=_STRS, blockers=_STRS,
+                           events={"type": "array", "items": json_object(date=_STR, type=_EVENT, text=_STR)})
 
 
 def draft_card(p):
@@ -1629,7 +1652,7 @@ def draft_card(p):
     res = parse_json(llm(DRAFT_PROMPT.format(
         user=user(), language=LANGUAGES[lang()], path=root,
         readme=readme.read_text(encoding="utf-8", errors="replace")[:4000] if readme else "(none)",
-        log=log[:6000] or "(no commit)", files=files or "(empty)", **markers()), cfg()["model_weekly"])[0])
+        log=log[:6000] or "(no commit)", files=files or "(empty)", **markers()), cfg()["model_weekly"], DRAFT_SCHEMA)[0])
     if not res:
         return False
     with lock():
@@ -1797,16 +1820,18 @@ def render():
 
 def projects_data():
     import pm_brief
+    import pm_story
     data, live = [], sessions()
     for p in all_projects():
         summaries = pm_brief.summaries(p.id)
+        tl = p.timeline()
         data.append({
             "id": p.id, "name": p.name, "status": p.meta.get("status", ""), "progress": p.progress(),
             "priority": p.meta.get("priority", ""), "due": p.meta.get("due", ""),
             "collab": p.meta.get("collaborators", ""), "last": p.meta.get("last_activity", ""),
             "since": p.meta.get("since", ""), "score": score(p), "sections": p.sections,
             "steps": [{**e, "summary": summaries.get(pm_tracking.normal(e["title"]), "")} for e in pm_tracking.steps(p)],
-            "measure": pm_tracking.measure(p), "timeline": p.timeline(), "live": p.id in live,
+            "measure": pm_tracking.measure(p), "timeline": tl, "live": p.id in live, "story": pm_story.labels(p, tl),
         })
     return data
 
@@ -1947,6 +1972,9 @@ def main(argv):
     elif cmd == "brief":
         import pm_brief
         pm_brief.cli(a)
+    elif cmd == "story":
+        import pm_story
+        pm_story.cli(a)
     elif cmd == "telegram":
         import pm_telegram
         pm_telegram.cli(a)

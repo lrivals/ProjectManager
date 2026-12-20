@@ -253,6 +253,12 @@ class Reports(unittest.TestCase):
                 {"type": "result", "result": "hello", "usage": {"input_tokens": 5, "output_tokens": 2}}))) as m:
             self.assertEqual(pm.llm("x", "haiku"), ("hello", "", 7))
         self.assertIn("--safe-mode", m.call_args.args[0])
+        out = {"type": "result", "result": "{}", "structured_output": {"ok": True}, "usage": {}}
+        with mock.patch.object(pm.subprocess, "run", return_value=SimpleNamespace(returncode=0, stderr="",
+                                                                                  stdout=json.dumps(out))) as m:
+            self.assertEqual(pm.llm("x", "haiku", pm.json_object(ok={"type": "boolean"}))[0], '{"ok": true}')
+        cmd = m.call_args.args[0]
+        self.assertEqual(json.loads(cmd[cmd.index("--json-schema") + 1])["required"], ["ok"])
         with mock.patch.object(pm.subprocess, "run", return_value=SimpleNamespace(returncode=1, stderr="outage", stdout="")):
             self.assertEqual(pm.llm("x", "haiku")[:2], (None, "outage"))
 

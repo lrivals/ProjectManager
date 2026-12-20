@@ -14,4 +14,7 @@ Project: $ARGUMENTS (an id; empty = the project of the current folder).
    For an accepted `ai` step, offer to launch it: `{PM} agent <id> "<the step's mission>"`, never without agreement.
 4. If {user} wants to present the project, offer `{PM} article <id>` (technical report, .tex + .pdf) or
    `{PM} article <id> --kind paper` (draft of a scientific article): it reuses this audit's facts.
+5. If `facts` say the project calls Claude (`calls a language model: Claude API` or `Claude CLI`), offer to run
+   `/claude-api prompt-audit`, then `/claude-api harness-audit`, from the project's folder: they find the prompts and
+   the code around the model that were written for older models, and propose a diff.
 Change no file of the project yourself: the audit proposes, {user} decides.
