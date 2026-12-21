@@ -137,6 +137,7 @@ is an estimate, shown as such.
 |---|---|---|
 | You open Claude Code in a project folder | `SessionStart` hook: marks the session open, injects the compact card (~250 tokens) | ~0 |
 | A major step forward | Claude runs `pm report <id> "…"` by itself, as `CLAUDE.local.md` asks | ~0 |
+| You write “end of session” (or “fin de session”) | `UserPromptSubmit` hook: Claude makes its last `pm report` (finished steps ticked); after its answer the `Stop` hook closes the session, as when you close Claude Code below. An orchestrator answered this way ends as finished | ~0, then ~5k if needed |
 | You close Claude Code | `SessionEnd` hook: commits, changed files and a transcript excerpt, then a report written by **haiku** | ~5k tokens |
 | You work outside Claude (editor, LaTeX, commits) | `cron` runs `pm scan` every 20 min; 60 min of silence closes the session | 0, then ~5k |
 | Monday morning, computer on | `pm weekly`: review, priorities, plan of the week (**sonnet**) | a few thousand tokens |

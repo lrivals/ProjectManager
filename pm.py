@@ -1497,6 +1497,55 @@ def hook_end():
     finish_session(p, d.get("transcript_path"), d.get("session_id"))
 
 
+ENDING = re.compile(r"^(?:(?:ok|bon|bien|allez|alors|merci|thanks|thank you|c est|that s)\s+)*"
+                    r"(?:fin de (?:la )?session|end (?:of )?(?:the )?session|session (?:finie|terminee|close|over|done)"
+                    r"|on (?:clot|ferme|termine) la session)(?:\s+\S+){0,4}$")
+IDE_TAG = re.compile(r"<(ide_\w+|system-reminder)>.*?</\1>", re.S)
+CLOSING = STATE / "closing.json"
+
+
+def asks_end(text):
+    """A short message that closes the session, such as “fin de session” or “end of session, thanks”."""
+    return bool(ENDING.match(pm_tracking.normal(IDE_TAG.sub(" ", str(text)))))
+
+
+def hook_prompt():
+    """Each message of the user. A session closed by “end of session” opens again if the talk goes on; the end
+    itself waits for the answer (Stop hook), so that the agent can first write its last report."""
+    if os.environ.get("PM_INTERNAL") or headless():
+        return
+    d = hook_input()
+    p = project_for_path(d.get("cwd") or os.getcwd())
+    if not p:
+        return
+    sid = d.get("session_id") or "manual"
+    if sid not in sessions().get(p.id, {}):
+        session_start(p, source="claude-code", sid=sid)
+    if not asks_end(d.get("prompt", "")):
+        return
+    with lock():
+        jsave(CLOSING, {**jload(CLOSING, {}), sid: {"project": p.id, "ts": time.time()}})
+    print(t("(ProjectManager) {user} ends the session. If something is not reported yet, run a last `{pm} report {id} "
+            "\"...\"` with --done \"step\" for each finished step and --step \"...\" for what is left; otherwise do not "
+            "report again. Then answer in two lines at most. The session closes in ProjectManager right after your "
+            "answer, and the card is updated.", user=user(), pm=pm_cmd(), id=p.id))
+
+
+def hook_stop():
+    """End of an answer: closes the session if the user asked for it."""
+    if os.environ.get("PM_INTERNAL") or not CLOSING.exists():
+        return
+    d = hook_input()
+    sid = d.get("session_id") or "manual"
+    with lock():
+        c = jload(CLOSING, {})
+        job = c.pop(sid, None)
+        if job:
+            jsave(CLOSING, {k: v for k, v in c.items() if v.get("ts", 0) > time.time() - 86400})
+    if job and Project(job["project"]).card.exists():
+        finish_session(Project(job["project"]), d.get("transcript_path"), sid)
+
+
 def finish_session(p, tr, sid):
     """End of a Claude Code session: the activity goes to the project whose files were written,
     which is not always the one of the starting folder."""
@@ -1754,7 +1803,8 @@ def install():
     if sp.exists():
         shutil.copy(sp, sp.with_suffix(".json.bak-pm"))
     hooks = settings.setdefault("hooks", {})
-    for ev, sub in (("SessionStart", "hook-start"), ("SessionEnd", "hook-end")):
+    for ev, sub in (("SessionStart", "hook-start"), ("SessionEnd", "hook-end"), ("UserPromptSubmit", "hook-prompt"),
+                    ("Stop", "hook-stop")):
         lst = hooks.setdefault(ev, [])
         lst[:] = [h for h in lst if "pm.py" not in json.dumps(h)]
         lst.append({"hooks": [{"type": "command", "command": f"{me} {sub}", "timeout": 30}]})
@@ -1763,7 +1813,8 @@ def install():
     for name, tpl in (("pm.md", "slash_command.md"), ("pm-boost.md", "slash_boost.md")):
         (cc / "commands" / name).write_text(template(tpl).format(PM=me, user=cfg().get("user_name") or t("the user"),
                                                                  language=LANGUAGES[lang()]), encoding="utf-8")
-    rep.append(t("Claude Code: SessionStart/SessionEnd hooks + /pm and /pm-boost commands ({file})", file=sp))
+    rep.append(t("Claude Code: session hooks (start, end, “end of session” message) + /pm and /pm-boost commands "
+                 "({file})", file=sp))
     # 2) git post-commit (except repositories with a custom hooksPath, e.g. husky)
     line = f'{me} hook-commit "$(git rev-parse --show-toplevel)" >/dev/null 2>&1 &'
     for p in all_projects():
@@ -2036,6 +2087,10 @@ def main(argv):
         hook_start()
     elif cmd == "hook-end":
         hook_end()
+    elif cmd == "hook-prompt":
+        hook_prompt()
+    elif cmd == "hook-stop":
+        hook_stop()
     elif cmd == "hook-commit":
         hook_commit(a[0] if a else os.getcwd())
     else:

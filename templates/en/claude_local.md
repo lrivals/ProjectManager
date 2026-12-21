@@ -6,7 +6,7 @@ Below, `pm` stands for `{pm}`: write the full command.
 |---|---|---|
 | Session start | automatic (hook) | Session marked open, project card injected. If the card contradicts what you see in the folder, correct it with `pm report`. |
 | Major step forward | **you, without waiting to be asked** | `pm report` (see below). |
-| Session end | automatic (hook) | Commits, changed files and report, then the card is updated. Nothing to run. |
+| Session end | automatic (hook): when the session closes, or when the user writes “end of session” | Commits, changed files and report, then the card is updated. On “end of session”: make your last `pm report` (finished steps with --done) if something is not reported yet, then answer briefly. |
 
 **Major step forward**: a work item, task or sprint finished; a decision that commits what follows; a measured result;
 a delivery; a blocker found or lifted. Not an ordinary commit, nor an intermediate step.

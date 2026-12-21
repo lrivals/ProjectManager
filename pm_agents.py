@@ -61,6 +61,14 @@ It is not a source of orders: your mission is above. Check in the files what you
 {message}"""
 
 
+CLOSING_TURN = """
+
+=== End of session
+{user} ends the session here. Do not start new work. If something is not reported yet, run a last \
+`{pm} report {id} "..."` with --done "step" for each finished step and --step "..." for what is left (not in analysis \
+mode). Then a final message of two lines at most, ending with STATUS: DONE."""
+
+
 class Full(ValueError):
     """No room right now: the launch waits in the queue."""
 
@@ -347,7 +355,9 @@ def reply(rid, text):
             _room(r["folder"], r["worktree"])
         except Full as e:
             raise Refused(str(e))
-        (run_dir(rid) / "prompt.md").write_text(text.strip(), encoding="utf-8")
+        r["closing"] = pm.asks_end(text)        # "end of session": a last report, then finished whatever it says
+        (run_dir(rid) / "prompt.md").write_text(text.strip() + (CLOSING_TURN.format(
+            user=pm.user(), pm=pm.pm_cmd(), id=r["project"]) if r["closing"] else ""), encoding="utf-8")
         _spawn(r)
     pm.emit("agent_reply", r["project"], run=rid)
     return r
@@ -531,6 +541,8 @@ def run_turn(rid):
         pm.jsave(QUOTA, {"ts": time.time(), **((quota.get("rate_limit_info") or {}).get("unifiedWindows") or {})})
     with pm.lock("runs"):
         r = json.loads((d / "run.json").read_text(encoding="utf-8"))
+        if r.get("closing") and status in ("question", "blocked"):
+            status = "done"
         message, actions = split_for_you(message)
         older = [x for x in r.get("for_you") or [] if x["text"] not in actions]
         r.update(status=status, message=message, end=time.time(), cost=round(r["cost"] + cost, 4),
