@@ -97,6 +97,26 @@ systemd utilisateur qui lui impose ce qu'elle a déclaré ; à ton retour, les t
 mettent leurs calculs lourds en file ; une tâche demandée par un agent attend ton accord, sauf en `autonomie: libre`.
 Détails et réglages `compute_*` : [README anglais](README.md#heavy-computations).
 
+## Place sur Google Drive
+
+Les projets qui gardent leurs jeux sur Google Drive pour Colab (un `tools/get_datasets.sh` dont `DRIVE_REMOTE` vaut
+`<remote>:<Dossier>/data`) remplissent le même Drive. `pm drive` les y fait tenir :
+
+```bash
+pm drive [--refresh]                        # place libre, puis par projet : archives et runs, état et besoin
+pm drive need <id>/<élément> soon           # now | soon | later | never ; --redownload "commande" s'il se retélécharge
+pm drive plan                               # ce qu'il faut effacer pour que les envois utiles maintenant ou bientôt tiennent
+pm drive free <id>/<élément>…               # efface définitivement, après confirmation
+pm drive push <id>/<jeu>                    # met `tools/get_datasets.sh push <jeu>` dans la file de calcul
+```
+
+Seul ce qui revient sans le Drive peut être effacé (archive encore dans `data_archives/`, jeu prêt sur l'ordinateur,
+jeu déclaré retéléchargeable, runs rapatriés), et c'est revérifié juste avant. L'effacement ne passe pas par la
+corbeille, qui compte dans le quota ; chaque effacement est noté dans `state/drive/journal.jsonl`. Le plan garde
+`drive_margin_gb` libres et prend d'abord le moins utile. Dans l'interface (Agents › Drive), le plan arrive coché : tu
+changes les besoins et les coches, puis tu effaces. Tes fichiers perso, tes mails et tes photos sont comptés, jamais
+touchés.
+
 ## Audit et articles
 
 ```bash

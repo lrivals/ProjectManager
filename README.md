@@ -273,6 +273,33 @@ pm job add -p <id> --colab --hours 4 "training on Colab"    # followed, not laun
   `compute_agent_share` (75 %) of the machine.
 - `--gpu` needs a working NVIDIA driver (`nvidia-smi`); one GPU job at a time.
 
+## Google Drive space
+
+Projects that keep their datasets on Google Drive for Colab (a `tools/get_datasets.sh` whose `DRIVE_REMOTE` names
+`<remote>:<Folder>/data`, as the drive-data-archives layout does) fill the same Drive. `pm drive` keeps them within it:
+
+```bash
+pm drive [--refresh]                        # free space, then per project: archives and runs, their state and need
+pm drive need <id>/<item> soon              # now | soon | later | never; --redownload "command" if it comes back so
+pm drive plan                               # what to erase so that the uploads needed now or soon fit
+pm drive free <id>/<item>…                  # erase for good, after a confirmation
+pm drive push <id>/<dataset>                # queue `tools/get_datasets.sh push <dataset>` as a job
+```
+
+- Items: one archive `<Folder>/data/<dataset>.tar` per dataset, and run folders under `<Folder>/runs/` grouped by
+  their first `drive_runs_depth` folders (one under `drive_runs_min_mb` joins its parent). Anything else of the Drive
+  (your own files, mail and photos) is counted, never touched.
+- Only what can come back without the Drive can be erased: the archive is still in `data_archives/` with the same
+  size, the dataset is still ready on the computer, it was declared re-downloadable, or every file of a run folder is
+  in the repository (harvested). This is checked again on the Drive and on the computer right before erasing.
+- Erasing skips the trash, because Drive counts it in the quota. Each erase goes to `state/drive/journal.jsonl` with
+  the way to get the item back.
+- The plan leaves `drive_margin_gb` free. It takes the least needed first (never, then later, then soon; never what
+  is needed now), then the projects with the lowest score, then the biggest items. In the interface (Agents › Drive)
+  the plan comes ticked; you change the needs and the ticks, then erase.
+- The scan measures again every `drive_refresh_hours` (`drive_auto`). Telegram tells you once when an upload needed
+  now or soon no longer fits.
+
 ## Telegram (optional)
 
 `pm telegram` links a bot in two minutes: create one with @BotFather, paste its token, send the code shown.
@@ -310,6 +337,8 @@ arrives as its PDF, except for a card with `drive: no`, whose PDF stays on the c
 | `compute_active`, `compute_idle`, `compute_idle_minutes` | 0.6, 0.9, 15 | Share of the machine heavy jobs may take while you work, while you are away, and when you count as away |
 | `compute_starve_hours`, `compute_ram_margin_gb`, `compute_agent_share` | 6, 4, 0.75 | Wait after which nothing passes ahead of a job; memory always left free; ceiling of a job asked by an agent |
 | `slides_drive` | empty | rclone destination of the Friday decks, e.g. `gdrive:ProjectManager-Slides` |
+| `drive_auto`, `drive_refresh_hours`, `drive_margin_gb` | true, 3, 5 | Drive space: measured by the scan, how often, room the plan always leaves free |
+| `drive_runs_depth`, `drive_runs_min_mb` | 3, 100 | Run folders on the Drive: grouped by their first folders; a smaller group joins its parent |
 | `editor` | `code` | Command that opens a folder in your editor |
 | `ui_port` | 8765 | Port of the interface |
 | `notifications` | true | Desktop notifications through `notify-send` |
@@ -342,6 +371,7 @@ pm new <id> "Name" path/to/folder
 pm agent <id> "Mission" --mode analysis   # --model, --budget, --worktree, --folder, --after
 pm agents / pm agent-reply <run> "..." / pm agent-stop <run>
 pm machine / pm jobs / pm job add -p <id> --cpus 8 --ram 12 --hours 3 -- <command>
+pm drive [--refresh] / pm drive plan / pm drive need|free|push <id>/<item>
 pm weekly / pm slides / pm pace / pm summarize --all
 pm ui [--stop]                    # the interface
 pm render                         # regenerate dashboard.html

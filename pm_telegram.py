@@ -1001,6 +1001,16 @@ class Bot:
             if self.state.get("slides") is not None:      # first time: the old slideshow is not news
                 self.notify(self.slides, h, P)
             self.state["slides"], changed = h["end"], True
+        try:                                     # Drive space: once when room goes missing, from the last measure
+            import pm_drive
+            k, text = pm_drive.alert()
+        except Exception as x:
+            k, text = self.state.get("drive", ""), ""
+            pm.emit("error", None, where="telegram drive", msg=str(x)[:300])
+        if k != self.state.get("drive", ""):
+            if k:
+                self.notify(self.say, esc(text, 600))
+            self.state["drive"], changed = k, True
         if 8 <= pm.now().hour < 12 and self.state["morning"] != pm.today():
             self.notify(self.today)
             self.state["morning"], changed = pm.today(), True

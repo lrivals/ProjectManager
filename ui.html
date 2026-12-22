@@ -300,6 +300,13 @@ dialog.drawer[open] { animation: tiroir 260ms var(--ease-out); } @keyframes tiro
 #toast { position: fixed; left: 50%; bottom: 22px; translate: -50% 0; z-index: 80; display: grid; gap: 8px; justify-items: center; } #toast > * { padding: 10px 16px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--panel); box-shadow: var(--shadow); animation: entre 240ms var(--ease-out); } #toast .bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 50%, var(--line)); background: var(--bad-bg); }
 #hors { position: sticky; top: 56px; z-index: 19; padding: 8px 20px; background: var(--bad-bg); color: var(--bad); text-align: center; font-size: 13px; }
 
+/* ---- Drive ---- */
+.dbar { display: flex; height: 10px; margin: 12px 0 8px; border-radius: 5px; overflow: hidden; background: var(--line); }
+.dbar i { display: block; height: 100%; } .dbar .dv-p { background: var(--ink); } .dbar .dv-h { background: color-mix(in srgb, var(--ink) 45%, var(--line)); } .dbar .dv-m { background: color-mix(in srgb, var(--ink) 22%, var(--line)); } .dbar .dv-w { background: var(--warn); opacity: .55; }
+.dleg { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; color: var(--muted); } .dleg span::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 2px; background: var(--c); vertical-align: -1px; }
+.dtab { margin-bottom: 26px; } .dtab td { padding: 7px 12px; font-size: 13px; } .dtab td.k { width: 30px; } .dtab td.z { text-align: right; } .dtab tr.pris td { background: var(--panel-2); } .dtab select { height: 28px; font-size: 12.5px; }
+.dtab td.nm { white-space: normal; word-break: break-all; min-width: 180px; } .dtab td.nm code { font-size: 12.5px; }
+
 /* ---- Machine ---- */
 .jauges { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; margin-bottom: 34px; }
 .jauge { padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
@@ -468,8 +475,8 @@ const nonVu = r => !actif(r) && !vus[`${r.id}:${r.turns}:${r.status}`];
 
 /* ───────── routing ───────── */
 const VUES = [["aujourdhui", T("Today"), "#/"], ["projets", T("Projects"), "#/projets"], ["agents", T("Agents"), "#/agents"]];
-const SOUS = { projets: [["projets", T("Projects"), "#/projets"], ["frise", T("Timeline"), "#/frise"], ["journal", T("Journal"), "#/journal"]], agents: [["agents", T("Agents"), "#/agents"], ["machine", T("Machine"), "#/machine"]] };
-const GROUPE = { projet: "projets", frise: "projets", journal: "projets", machine: "agents" };
+const SOUS = { projets: [["projets", T("Projects"), "#/projets"], ["frise", T("Timeline"), "#/frise"], ["journal", T("Journal"), "#/journal"]], agents: [["agents", T("Agents"), "#/agents"], ["machine", T("Machine"), "#/machine"], ["drive", T("Drive"), "#/drive"]] };
+const GROUPE = { projet: "projets", frise: "projets", journal: "projets", machine: "agents", drive: "agents" };
 function sous(m, v) {      // the pages of a tab, as a segmented control above the view
   const L = SOUS[GROUPE[v] || v]; if (!L || v === "projet" || m.querySelector(":scope > .sous")) return;
   m.insertAdjacentHTML("afterbegin", `<nav class="seg sous" aria-label="${esc(T("Pages of this tab"))}">${L.map(([k, l, h]) => `<a href="${h}" ${k === v ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>`);
@@ -489,7 +496,7 @@ function afficher(neuf = true) {
   const plis = [...m.querySelectorAll("details[id][open]")].map(d => d.id);
   barre(); bulles = []; rendreLot();
   if (v === "agents" && !neuf && majAgents(a)) return;
-  const rendu = ({ aujourdhui: vAujourdhui, projets: vProjets, frise: vFrise, projet: vProjet, agents: vAgents, machine: vMachine, journal: vJournal }[v] || vAujourdhui)(m, a);
+  const rendu = ({ aujourdhui: vAujourdhui, projets: vProjets, frise: vFrise, projet: vProjet, agents: vAgents, machine: vMachine, drive: vDrive, journal: vJournal }[v] || vAujourdhui)(m, a);
   if (rendu?.then) rendu.then(() => route().v === v && sous(m, v)); else sous(m, v);
   m.querySelectorAll("[data-b]").forEach(e => { if (BR[e.dataset.b] !== undefined) e.value = BR[e.dataset.b]; });
   if (!neuf) plis.forEach(i => { const d = document.getElementById(i); if (d) d.open = true; });
@@ -631,6 +638,49 @@ function vMachine(m) {
     ${finis.length ? `<section class="bloc"><h2>${T("Finished")}</h2><ul class="its">${finis.map(j => { const s = jetat(j), h = hk("mf" + j.id); return `<li><div class="it l"><span class="dot ${s[1]}" title="${esc(s[0])}"></span><div><a class="t" href="#/projet/${esc(j.project)}">${esc(j.name)}</a><div class="mt"><code>${esc(j.cmd.slice(0, 120))}</code></div><div class="mt"><span class="tag ${s[1]}">${s[0]}</span><span>${quandT(j.end || j.created)}</span>${j.start && j.end ? `<span>${duree(j.end - j.start)}</span>` : ""}${j.message ? `<span>${esc(j.message)}</span>` : ""}</div></div><div class="a">${j.kind === "local" && j.start ? `<button type="button" class="btn sm" id="joblog-${h}" data-act="joblog" data-j="${esc(j.id)}">${T("Log")}</button>` : ""}<button type="button" class="btn sm nu" id="jobretry-${h}" data-act="jobretry" data-j="${esc(j.id)}">${T("Run again")}</button></div></div></li>`; }).join("")}</ul></section>` : ""}`;
 }
 const quandT = t => quand(t);
+
+/* ───────── Drive ───────── */
+// Space on Google Drive: the plan comes pre-ticked; only recoverable items can be ticked; nothing goes without a confirmation.
+let DV = null, dvEnRoute = false, dvPlan = null; const DSEL = new Set();
+const BESOIN = { now: T("now"), soon: T("soon"), later: T("later"), never: T("never") };
+const RECUP = { tar: T("archive on the computer"), data: T("dataset on the computer"), download: T("re-downloadable"), harvested: T("harvested") };
+async function majDrive() {
+  if (dvEnRoute) return; dvEnRoute = true;
+  try { DV = await appel("drive"); } catch (e) { dire(e.message, true); } finally { dvEnRoute = false; }
+  if (route().v === "drive" && !fragile()) { const y = scrollY; vDrive($("#vue")); sous($("#vue"), "drive"); scrollTo(0, y); }
+}
+const dvItems = () => { const I = {}; (DV?.projects || []).forEach(P => P.items.forEach(i => { I[i.id] = i; })); return I; };
+function vDrive(m) {
+  const tete = sub => `<div class="titre"><div><h1>${T("Drive")}</h1><p class="muted">${sub}</p></div><button type="button" class="btn" id="dvMes" data-act="dvmesure" ${DV?.refreshing ? "disabled aria-busy=\"true\"" : ""}>${DV?.refreshing ? T("Measuring…") : T("Measure again")}</button></div>`;
+  if (!DV) { m.innerHTML = `<div class="titre"><h1>${T("Drive")}</h1></div><p class="muted">${T("Reading the last measure…")}</p>`; majDrive(); return; }
+  if (!DV.measured) { m.innerHTML = tete(DV.rclone ? T("Not measured yet. The scan measures it every few hours, or now with the button.") : T("rclone is not installed: sudo apt install rclone, then rclone config.")); return; }
+  if (dvPlan !== DV.measured) { DSEL.clear(); Object.values(DV.plans).forEach(p => p.chosen.forEach(i => DSEL.add(i))); dvPlan = DV.measured; }
+  const I = dvItems(); for (const k of [...DSEL]) if (!I[k]?.erasable) DSEL.delete(k);
+  const sel = [...DSEL].reduce((n, k) => n + I[k].size, 0), pc1 = (v, t) => `${Math.max(0, Math.min(100, v / t * 100))}%`;
+  const jauge = (r, p) => {
+    const used = p.used + p.other, wait = Math.min(p.waiting_bytes, p.free);
+    return `<section class="bloc"><h2>${esc(r.replace(/:$/, ""))}<small>${esc(T("{f} free of {t}", { f: Go(p.free), t: Go(p.total) }))}</small></h2>
+      <div class="dbar" role="img" aria-label="${esc(T("Projects {p}, outside the projects {o}, mail and photos {m}, free {f}", { p: Go(p.projects), o: Go(p.personal), m: Go(p.other), f: Go(p.free) }))}"><i class="dv-p" style="width:${pc1(p.projects, p.total)}"></i><i class="dv-h" style="width:${pc1(p.personal, p.total)}"></i><i class="dv-m" style="width:${pc1(p.other, p.total)}"></i><i class="dv-w" style="width:${pc1(wait, p.total)}" title="${esc(T("Waiting to go up"))}"></i></div>
+      <div class="dleg"><span style="--c:var(--ink)">${T("Projects")} ${Go(p.projects)}</span><span style="--c:color-mix(in srgb, var(--ink) 45%, var(--line))">${T("Outside the projects (never touched)")} ${Go(p.personal)}</span><span style="--c:color-mix(in srgb, var(--ink) 22%, var(--line))">${T("Mail and photos")} ${Go(p.other)}</span><span style="--c:var(--warn)">${T("Waiting to go up")} ${Go(p.waiting_bytes)}</span><span style="--c:var(--line)">${T("Free")} ${Go(p.free)}</span></div>
+      <div class="jauges" style="margin:18px 0 0">${[[T("Waiting to go up"), Go(p.waiting_bytes), p.waiting.length ? esc(p.waiting.join(", ")) + (p.unknown.length ? " · " + esc(T("size unknown: {l}", { l: p.unknown.join(", ") })) : "") : T("Nothing needed now or soon is missing from the Drive.")],
+        [T("Missing"), p.deficit ? Go(p.deficit) : T("nothing"), p.deficit ? esc(T("To keep {m} free once the uploads are done.", { m: Go(p.margin) })) + (p.short ? " " + esc(T("Still {g} short with every recoverable item: lower the needs, or harvest runs.", { g: Go(p.short) })) : "") : esc(T("Everything fits, with {m} left.", { m: Go(p.margin) }))],
+        [T("Ticked"), Go(sel), esc(T("{n} item(s). The plan ticks the least needed recoverable items first.", { n: DSEL.size }))]].map(([k, v, x]) => `<div class="jauge"><span class="k">${k}</span><b>${v}</b><p>${x}</p></div>`).join("")}</div></section>`;
+  };
+  const ligne = i => {
+    const h = hk("dv" + i.id), etat = !i.on_drive ? `<span class="tag warn">${T("to send")}</span>` : i.recover ? `<span class="tag ok">${RECUP[i.recover]}</span>` : `<span class="tag">${T("only on the Drive: protected")}</span>`;
+    const pourquoi = i.kind === "file" ? T("Not an archive: erase it from Drive itself.") : i.kind === "runs" ? T("Some files are not on the computer: harvest them first (make harvest-all).") : T("No copy on the computer: send it back from the source, or declare it re-downloadable (pm drive need … --redownload).");
+    const coche = i.on_drive ? `<input type="checkbox" id="ds-${h}" data-dvsel="${esc(i.id)}" ${DSEL.has(i.id) ? "checked" : ""} ${i.erasable ? "" : "disabled"} aria-label="${esc(T("Erase {i}", { i: i.name }))}" title="${esc(i.erasable ? T("Erase from the Drive") : pourquoi)}">` : "";
+    const env = !i.on_drive && i.ready && i.need !== "never" ? `<button type="button" class="btn sm" id="dp-${h}" data-act="dvenvoi" data-i="${esc(i.id)}">${T("Send")}</button>` : "";
+    return `<tr class="${DSEL.has(i.id) ? "pris" : ""}"><td class="k">${coche}</td><td class="nm"><code>${esc(i.name)}</code>${i.kind === "runs" ? ` <small class="muted">${esc(T("{n} files", { n: i.files }))}</small>` : ""}</td><td class="z">${i.size === null ? "?" : Go(i.size)}</td><td>${etat}</td><td><select id="dn-${h}" data-dvneed="${esc(i.id)}" aria-label="${esc(T("Need of {i}", { i: i.name }))}">${DV.levels.map(l => `<option value="${l}" ${l === i.need ? "selected" : ""}>${BESOIN[l]}</option>`).join("")}</select></td><td class="small muted">${i.date ? court(i.date) : ""}</td><td>${env}</td></tr>`;
+  };
+  const ordre = (a, b) => (b.on_drive - a.on_drive) || ((a.kind === "runs") - (b.kind === "runs")) || ((b.size || 0) - (a.size || 0));
+  const projets = DV.projects.map(P => `<section class="bloc"><h2><a href="#/projet/${esc(P.project)}">${esc(P.name)}</a><small>${esc(P.root)} · ${Go(P.total)}</small></h2>${P.items.length ? `<div class="wrap dtab"><table><tr><th></th><th>${T("Item")}</th><th>${T("Size")}</th><th>${T("State")}</th><th>${T("Need")}</th><th>${T("Date")}</th><th></th></tr>${[...P.items].sort(ordre).map(ligne).join("")}</table></div>` : `<p class="vide">${T("Nothing on the Drive.")}</p>`}</section>`).join("");
+  m.innerHTML = tete(esc(T("Measured {d}. Only what can come back without the Drive can be ticked; erasing skips the trash.", { d: quand(DV.measured) })))
+    + DV.errors.map(e => `<p class="alerte" style="margin-bottom:14px">${esc(e)}</p>`).join("")
+    + Object.entries(DV.plans).map(([r, p]) => jauge(r, p)).join("")
+    + `<div class="toolbar"><button type="button" class="btn act" id="dvLib" data-act="dvlibere" ${DSEL.size ? "" : "disabled"}>${ico("x")}${esc(T("Erase {g} from the Drive", { g: Go(sel) }))}</button><span class="small muted">${T("Each item is checked again on the Drive and on the computer right before.")}</span></div>`
+    + projets;
+}
 
 /* Plans. One card per project: the questions first (plain words, details folded), then the tasks, ticked by default.
    One gesture approves it: the answers are recorded, what is unticked is discarded, one agent does the agent's tasks. */
@@ -1114,6 +1164,16 @@ const ACT = {
   jobfirst: async d => { if (await faire("job-first", { job: d.j }, T("Put first: nothing passes ahead of it any more"))) majMachine(); },
   jobdone: async d => { if (await faire("job-done", { job: d.j }, T("Colab run marked as finished"))) majMachine(); },
   jobretry: async d => { if (await faire("job-retry", { job: d.j }, T("Queued again"))) majMachine(); },
+  async dvmesure() { const r = await faire("drive-refresh", {}); if (r && DV) { DV.refreshing = true; vDrive($("#vue")); sous($("#vue"), "drive"); } },
+  async dvenvoi(d) { const r = await faire("drive-push", { item: d.i }); if (r) dire(T("Upload queued: job {id} (Agents › Machine).", { id: r.id.slice(-4) })); },
+  async dvlibere() {
+    const I = dvItems(), L = [...DSEL].filter(k => I[k]); if (!L.length) return;
+    if (!confirm(T("Erase for good from the Drive ({g})?", { g: Go(L.reduce((n, k) => n + I[k].size, 0)) }) + "\n\n" + L.map(k => `• ${k} (${Go(I[k].size)}, ${RECUP[I[k].recover]})`).join("\n"))) return;
+    const r = await faire("drive-free", { items: L }); if (!r) return; refus(r);
+    if (r.done.length) dire(T("{n} item(s) erased, {g} freed.", { n: r.done.length, g: Go(r.freed) }));
+    if (r.docs.length) dire(T("Update the column “On the Drive” of {d}.", { d: r.docs.join(", ") }));
+    r.done.forEach(x => DSEL.delete(x.id)); dvPlan = null; await majDrive();
+  },
   async joblog(d) {
     let r; try { r = await appel("job-log?job=" + encodeURIComponent(d.j)); } catch (e) { return dire(e.message, true); }
     const j = MC?.jobs.find(x => x.id === d.j) || (S.jobs || []).find(x => x.id === d.j) || { name: "", cmd: "" };
@@ -1138,6 +1198,8 @@ document.addEventListener("input", e => {
 document.addEventListener("change", e => {
   const t = e.target;
   if (t.dataset.sel) { t.checked ? N.sel.add(t.dataset.sel) : N.sel.delete(t.dataset.sel); rendreLot(); }
+  if (t.dataset.dvsel) { t.checked ? DSEL.add(t.dataset.dvsel) : DSEL.delete(t.dataset.dvsel); const y = scrollY; vDrive($("#vue")); sous($("#vue"), "drive"); scrollTo(0, y); document.getElementById(t.id)?.focus(); }
+  if (t.dataset.dvneed) faire("drive-need", { item: t.dataset.dvneed, need: t.value }, T("Need recorded")).then(() => { geste = 0; dvPlan = null; majDrive(); });
   if (t.dataset.pk) { t.checked ? N.off.delete(t.dataset.pk) : N.off.add(t.dataset.pk); afficher(false); }
   if (t.id === "lotMode") N.lot.mode = t.value; if (t.id === "lotModele") N.lot.model = t.value; if (t.matches("select")) geste = 0;
   if (t.id === "tri") { F.tri = t.value; mem.set("tri", t.value); resultats(); }
@@ -1182,6 +1244,7 @@ let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() 
 maj().then(() => afficher()).catch(e => { $("#vue").innerHTML = `<div class="vide">${esc(e.message)}</div>`; });
 setInterval(ticks, 1000);
 setInterval(() => { if (!document.hidden && route().v === "machine") majMachine(); }, 4000);
+setInterval(() => { if (!document.hidden && route().v === "drive" && DV?.refreshing) majDrive(); }, 4000);
 setInterval(() => { if (!document.hidden) maj().catch(() => {}); }, 3000);
 setInterval(() => { if (!document.hidden && A?.run && actif(A.run)) suivre(); }, 1500);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) maj().catch(() => {}); });

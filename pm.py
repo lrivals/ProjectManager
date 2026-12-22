@@ -58,6 +58,9 @@ Quick use:
     pm job add --colab [-p id] --hours H "description"   follow a Colab run
     pm jobs                       the queue, and when each job should start and end
     pm job stop|approve|first|done|retry|log <job>
+    pm drive [--refresh]          Google Drive space: datasets and runs per project, their need, what is recoverable
+    pm drive plan                 what to erase so that the uploads needed fit (you choose: pm drive free …)
+    pm drive need|free|push <project>/<item>   set a need (now|soon|later|never), erase for good, queue an upload
 Standard library only, Python >= 3.9, Linux.
 """
 import argparse
@@ -135,6 +138,11 @@ DEFAULT_CONFIG = {
     "compute_ram_margin_gb": 4,    # memory always left free when a job starts
     "compute_agent_share": 0.75,   # ceiling of a job asked by an orchestrator (threads and memory)
     "slides_drive": "",            # rclone destination of the Friday decks, e.g. "gdrive:ProjectManager-Slides"
+    "drive_auto": True,            # Drive space (pm drive): measured by the scan every drive_refresh_hours
+    "drive_refresh_hours": 3,
+    "drive_margin_gb": 5,          # room always left free on the Drive by the plan
+    "drive_runs_depth": 3,         # run folders grouped by their first folders under <Folder>/runs/…
+    "drive_runs_min_mb": 100,      # …a smaller one joins its parent folder
 }
 EVENT_TYPES = ("MILESTONE", "DECISION", "ADDED", "REPORT")
 HISTORY = 30             # versions kept per card
@@ -1356,6 +1364,10 @@ def catch_up():
     with contextlib.suppress(Exception):        # heavy jobs: start what fits, even if every watcher died
         import pm_compute
         pm_compute.tick()
+    with contextlib.suppress(Exception):        # Drive space: measured again every drive_refresh_hours
+        import pm_drive
+        if pm_drive.due() and not pm_drive.refreshing():
+            detach("drive", "--refresh", "--quiet")
     import pm_pace                              # autonomous agents: resume work if the quota allows it
     if pm_pace.cfg("pace_auto") and pm_pace.free_projects():
         detach("pace", "--now")
@@ -2083,6 +2095,9 @@ def main(argv):
     elif cmd in ("machine", "job", "jobs", "job-run"):
         import pm_compute
         pm_compute.cli(cmd, a)
+    elif cmd == "drive":
+        import pm_drive
+        pm_drive.cli(a)
     elif cmd == "hook-start":
         hook_start()
     elif cmd == "hook-end":
