@@ -487,12 +487,12 @@ def show(v):
                 "mail and photos {m} GB.", r=r.rstrip(":"), f=gb(p["free"]), t=gb(p["total"]), p=gb(p["projects"]),
                 o=gb(p["personal"]), m=gb(p["other"])))
     for P in v["projects"]:
-        print(f"\n{P['name']}  ({P['root']}, {gb(P['total'])} GB)")
+        print(f"\n{P['name']}  ({P['root']}, {gb(P['total'])} {t('GB')})")
         for i in sorted(P["items"], key=lambda i: (not i["on_drive"], -(i["size"] or 0))):
             size = gb(i["size"]) if i["size"] is not None else "?"
-            print(f"  {i['name'][:44]:<44} {size:>6} GB  {need_word(i['need']):<9} {state_word(i)}")
+            print(f"  {i['name'][:44]:<44} {size:>6} {t('GB')}  {need_word(i['need']):<9} {state_word(i)}")
         if P["other"]:
-            print(f"  {t('(other files)'):<44} {gb(P['other']):>6} GB")
+            print(f"  {t('(other files)'):<44} {gb(P['other']):>6} {t('GB')}")
 
 
 def show_plan(v):
@@ -503,7 +503,7 @@ def show_plan(v):
         print(t("{r} {f} GB free; waiting to go up (needed now or soon): {w} GB; margin {m} GB.", r=r.rstrip(":"),
                 f=gb(p["free"]), w=gb(p["waiting_bytes"]), m=gb(p["margin"])))
         for iid in p["waiting"]:
-            print("  ↑", iid, f"{gb(items[iid]['size'])} GB" if items[iid]["size"] is not None else "? GB")
+            print("  ↑", iid, f"{gb(items[iid]['size']) if items[iid]['size'] is not None else '?'} {t('GB')}")
         if p["unknown"]:
             print(t("Size unknown for: {l}", l=", ".join(p["unknown"])))
         if not p["deficit"]:
@@ -512,7 +512,7 @@ def show_plan(v):
         print(t("Missing: {g} GB. Proposed (recoverable, least needed first):", g=gb(p["deficit"])))
         for iid in p["chosen"]:
             i = items[iid]
-            print(f"  ✗ {iid:<44} {gb(i['size']):>6} GB  {need_word(i['need'])}, {state_word(i)}")
+            print(f"  ✗ {iid:<44} {gb(i['size']):>6} {t('GB')}  {need_word(i['need'])}, {state_word(i)}")
         if p["short"]:
             print(t("Still {g} GB short with every recoverable item: lower the needs, or harvest runs.",
                     g=gb(p["short"])))
