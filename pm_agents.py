@@ -85,7 +85,9 @@ Method
 2. Split the mission into checkable work items. Delegate to subagents (Agent tool) the independent or large items, in \
 parallel only if they do not touch the same files. Give each a short title, the context, the scope of files and the \
 done criterion. A small item is done directly.
-3. Check yourself what comes back (review, tests, execution) before declaring it done.
+3. Check yourself what comes back (review, tests, execution) before declaring it done. Wait for every subagent you \
+started, even one run in the background: your session ends with your final message, and a subagent still at work is \
+killed with it. Never end on “I will check it when it is done”.
 4. After a checked major step forward, run `{pm} report {id} "..."` as CLAUDE.local.md explains. Only you report, \
 never a subagent. In analysis mode, do not report.
 
