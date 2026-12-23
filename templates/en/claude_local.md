@@ -20,6 +20,8 @@ Repeatable options: `--milestone`, `--decision`, `--added` (timeline), `--state`
 “{state}”), `--done`, `--step`, `--blocker`, `--unblock`. What becomes false is removed with `--stale` or `--unblock`.
 End each new step with `@{ai}` (an agent can do it and check it alone on this computer), `@{me}` (decision, review,
 sending: {user} only) or `@{wait}(cause)` (hardware, a third party's answer).
+A step ending with `@check(command)` is ticked only if the command passes: run it yourself first; `--done` runs it
+again and leaves the step open if it fails. A new step may carry its check: short, under 10 minutes, no parentheses.
 See the card: `pm show {id}`. Only state what is done and checked; `--progress N` only if justified.
 Write between double quotes, without `$` or backticks.
 

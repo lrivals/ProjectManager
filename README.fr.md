@@ -76,7 +76,8 @@ Les commandes acceptent aussi les noms français des options (`pm report <id> "�
 
 ## Fiches
 
-Voir [FORMAT.fr.md](FORMAT.fr.md). Repères : `@ia`, `@toi`, `@attente(cause)`, `@taille(S|M|L)`, `@pour(AAAA-MM-JJ)`.
+Voir [FORMAT.fr.md](FORMAT.fr.md). Repères : `@ia`, `@toi`, `@attente(cause)`, `@taille(S|M|L)`, `@pour(AAAA-MM-JJ)`,
+`@verif(commande)` (l'étape n'est cochée que si la commande passe).
 Une ligne `suivi:` fait compter l'avancement dans un fichier du projet plutôt que l'estimer.
 
 ## Calculs lourds
@@ -142,7 +143,9 @@ prépare le plan et ses questions, ta réponse l'approuve et lance le travail en
 les bonnes pratiques publiées : effort dosé (pas de sous-agent pour une petite mission, 3 à 5 au plus), lecture en
 parallèle libre mais écriture en parallèle seulement dans des worktrees séparés, et vérification d'un changement
 important par un sous-agent neuf en lecture seule. Un **détecteur de boucle** sans IA arrête (statut *bloqué*) un tour
-qui répète le même appel (`agent_loop_repeat`, 5) ou reste muet (`agent_idle_minutes`, 60 min). Sa consigne lui interdit push, publication, suppression de données et commits non demandés :
+qui répète le même appel (`agent_loop_repeat`, 5) ou reste muet (`agent_idle_minutes`, 60 min). Le tiroir « Lancer »
+propose deux modèles de mission : **relecture en équipe** (4 relecteurs en lecture seule, chacun son angle, puis les vrais
+problèmes corrigés) et **meilleur de N** (N essais en worktree, le meilleur score fusionné s'il bat le départ). Sa consigne lui interdit push, publication, suppression de données et commits non demandés :
 **c'est une consigne, pas un bac à sable, relis son travail.** Un projet en `autonomie: libre` avance seul quand le
 quota le permet, toujours en `auto` : il lance d'abord les tests et répare ce qui est cassé, avance d'une étape à la
 fois et laisse le dépôt propre. Il ne pousse que si `"pace_push": true`. Le plafond hebdomadaire (`explore_quota`, 70 % par défaut)

@@ -98,7 +98,8 @@ def state():
             "jobs": [pm_compute.light(j) for j in jobs[:100]],
             "quota": pm.jload(ag.QUOTA, None), "date": pm.today(),
             "defaults": {"model": c["agent_model"], "mode": ag.MODE_ALIASES.get(c["agent_mode"], c["agent_mode"]),
-                         "budget": c["agent_budget"], "max": c["agent_max"], "models": ag.MODELS}}
+                         "budget": c["agent_budget"], "max": c["agent_max"], "models": ag.MODELS,
+                         "templates": {k: pm.template(f"mission_{k}.md").strip() for k in ("review", "best_of")}}}
 
 
 def journal():

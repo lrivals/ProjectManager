@@ -454,5 +454,11 @@
  "{n} plans approved": "{n} plans approuvés",
  "Approve the plan": "Valider le plan",
  "Plan first": "Plan d'abord",
- "Reads the project and prepares a plan with its questions, without changing anything. Your answer approves it and starts the work.": "Lit le projet et prépare un plan avec ses questions, sans rien modifier. Ta réponse l'approuve et lance le travail."
+ "Reads the project and prepares a plan with its questions, without changing anything. Your answer approves it and starts the work.": "Lit le projet et prépare un plan avec ses questions, sans rien modifier. Ta réponse l'approuve et lance le travail.",
+ "check": "vérif",
+ "Ticked by an agent only if this command passes: {c}": "Cochée par un agent seulement si cette commande passe : {c}",
+ "Mission templates": "Modèles de mission",
+ "Team review": "Relecture en équipe",
+ "Best of N": "Meilleur de N",
+ "Fills the mission; complete what is between brackets, or let the plan ask you.": "Remplit la mission ; complète ce qui est entre crochets, ou laisse le plan te le demander."
 }

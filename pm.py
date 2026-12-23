@@ -119,6 +119,7 @@ DEFAULT_CONFIG = {
     "agent_plan_then": "auto",     # …in this mode (auto or edit). The autonomous agents (pace) always run in auto
     "agent_loop_repeat": 5,        # a turn is stopped (blocked) after the same tool call this many times in a row…
     "agent_idle_minutes": 60,      # …or after this long without any activity (0: never)
+    "step_check_minutes": 10,      # longest run of a step's @check(command) before `pm report --done` ticks it
     "agent_budget": 10,            # API-equivalent dollars, per turn
     "agent_max": 3,
     "explore_model": "sonnet",     # explorer: model, ceiling per project, projects per night, share of the weekly quota
@@ -1044,12 +1045,13 @@ def already_there(lines, text):
                for line in lines if (m := pm_tracking.BOX.match(line)))
 
 
-def merge_steps(p, done=(), new=()):
-    """Ticks and adds, never deletes. Returns the texts of `done` that designated nothing."""
+def merge_steps(p, done=(), new=(), run=False):
+    """Ticks and adds, never deletes. Returns the texts of `done` that designated nothing.
+    A step with a check is ticked only when `run`: its command passed (`pm report` ran it); never by the summary."""
     lines, missed = step_lines(p), []
     for txt in done:
         i = open_step(lines, str(txt))
-        if i is None:
+        if i is None or (not run and pm_tracking.parse(pm_tracking.BOX.match(lines[i]).group(2))["check"]):
             missed.append(txt)
         else:
             lines[i] = lines[i].replace("[ ]", "[x]", 1)
@@ -1059,6 +1061,57 @@ def merge_steps(p, done=(), new=()):
             lines.append(f"- [ ] {txt}")
     p.sections["steps"] = "\n".join(lines)
     return missed
+
+
+# A check is written by you or by an agent, and pm runs it outside Claude Code's safety check: a short list of
+# refusals. It is a guard, not a sandbox.
+CHECK_REFUSED = re.compile(r"\bsudo\b|\brm\s+-\w*(rf|fr)|\bgit\s+push\b|\b(curl|wget)\b[^|]*\|\s*\w*sh\b|\bssh\b|\bscp\b"
+                           r"|\bdd\s+if=|\bmkfs|\bshutdown\b|\breboot\b", re.I)
+
+
+def run_check(p, cmd):
+    """Run a step's check: (passed, message). In the current folder if it belongs to the project (a worktree
+    included), otherwise in the project's first folder; at most `step_check_minutes`."""
+    if CHECK_REFUSED.search(cmd):
+        return False, t("⚠ Check refused, tick the step by hand if it is done: {c}", c=cmd)
+    dirs, here = [d.resolve() for d in p.paths() if d.is_dir()], Path.cwd().resolve()
+    where = here if any(here == d or d in here.parents for d in dirs) else (dirs[0] if dirs else None)
+    if where is None:
+        return False, t("⚠ No folder of the project to run the check in.")
+    limit = float(cfg().get("step_check_minutes", 10)) * 60
+    c = subprocess.Popen(["nice", "-n", "10", "bash", "-c", cmd], cwd=where, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, "PM_STEP_CHECK": "1"},
+                         start_new_session=True)
+    try:
+        out, code = c.communicate(timeout=limit)[0], c.returncode
+    except subprocess.TimeoutExpired:
+        with contextlib.suppress(OSError):
+            os.killpg(c.pid, 9)
+        out, code = c.communicate()[0], "timeout"
+    emit("step_check", p.id, cmd=cmd[:200], code=code)
+    if code == 0:
+        return True, t("✓ Check passed: {c}", c=cmd)
+    tail = "\n".join(out.decode("utf-8", "replace").rstrip().splitlines()[-15:])
+    return False, t("⚠ Check failed ({code}): {c} — the step stays open.", code=code, c=cmd) + ("\n" + tail if tail else "")
+
+
+def checked(p, done):
+    """(steps of `done` that may be ticked: no check, or a check that passes; commands that passed).
+    Runs before the card's lock."""
+    p.load()
+    lines, keep, passed = step_lines(p), [], []
+    for txt in done:
+        i = open_step(lines, str(txt))
+        cmd = pm_tracking.parse(pm_tracking.BOX.match(lines[i]).group(2))["check"] if i is not None else ""
+        if not cmd:
+            keep.append(txt)
+            continue
+        ok, msg = run_check(p, cmd)
+        print(msg)
+        if ok:
+            keep.append(txt)
+            passed.append(cmd)
+    return keep, passed
 
 
 def remove_bullet(p, sec, text):
@@ -1119,13 +1172,16 @@ def report(p, a):
         ap.add_argument(*names, dest=dest, action="append", default=[])
     ap.add_argument("--progress", "--avancement", type=int)
     o = ap.parse_args(a)
+    done, passed = checked(p, o.done)           # the checks run before the lock: they may take minutes
     with lock():
         p.load()
         write_report(p, " ".join(o.text.split()))
         for k, etype in (("milestone", "MILESTONE"), ("decision", "DECISION"), ("added", "ADDED")):
             for txt in getattr(o, k):
                 p.add_event(etype, txt)
-        for txt in merge_steps(p, o.done, o.step):
+        for cmd in passed:
+            p.add_event("ADDED", t("check passed: {c}", c=cmd))
+        for txt in merge_steps(p, done, o.step, run=True):
             print(t("⚠ --done {txt!r}: does not designate a single open step, nothing ticked.", txt=txt))
         for sec, texts in (("state", o.stale), ("blockers", o.unblock)):
             for txt in texts:

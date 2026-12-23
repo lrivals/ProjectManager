@@ -39,7 +39,10 @@ derniere_activite: <AAAA-MM-JJ>
 ```
 
 Repères en fin de ligne : `@ia` (un agent peut la finir et la vérifier seul), `@toi` (toi seul), `@attente(cause)`
-(matériel ou tiers), `@taille(S|M|L)` et `@pour(AAAA-MM-JJ)`.
+(matériel ou tiers), `@taille(S|M|L)`, `@pour(AAAA-MM-JJ)` et `@verif(commande)` : `pm report --fait` lance la commande
+(dans le dossier du projet, au plus `step_check_minutes`) et ne coche l'étape que si elle finit avec le code 0. Pas de
+parenthèses dans la commande ; toi, un agent ou une proposition acceptée pouvez l'écrire ; quelques commandes dangereuses
+(sudo, suppression récursive, `git push`, ssh…) sont refusées. Cocher à la main dans l'interface ne la lance pas.
 
 ## suivi : compter l'avancement dans les fichiers du projet
 

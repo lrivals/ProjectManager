@@ -242,6 +242,11 @@ instructions, splits the mission, delegates to subagents, checks, then reports w
 - **Loop watchdog**, without AI: a turn that repeats the same tool call `agent_loop_repeat` times in a row, goes round
   the same two actions for 12 calls, or shows nothing for `agent_idle_minutes`, is stopped as *blocked*, with the
   reason. Running the tests after each different fix is not a loop.
+- **Checked steps**: a step ending with `@check(command)` is ticked by `pm report --done` only if the command passes
+  (see [FORMAT.md](FORMAT.md)); the night explorer may propose one, which enters the card when you keep the step.
+- **Mission templates** in the Launch drawer: **team review** (4 read-only reviewers, one angle each: usability,
+  simplicity, edge cases, security; the orchestrator checks each finding and fixes the real ones) and **best of N** (N
+  attempts in separate worktrees, the best score merged only if it beats the start).
 - **Isolated copy**: it works in a git worktree, on the branch `worktree-pm-<id>`. Merging it is up to you.
 - **Queue**: beyond `agent_max` agents, the others wait. One agent at a time per folder, unless isolated.
 - **Ceiling**: an API-equivalent cost ceiling per turn. Beyond it, the agent stops; answer "continue" for a new turn.
@@ -340,6 +345,7 @@ arrives as its PDF, except for a card with `drive: no`, whose PDF stays on the c
 | `agent_model`, `agent_mode`, `agent_budget`, `agent_max` | opus, plan, 10, 3 | Orchestrator defaults |
 | `agent_plan_then` | auto | Mode of a `plan` launch once you approve its plan (`auto` or `edit`) |
 | `agent_loop_repeat`, `agent_idle_minutes` | 5, 60 | Loop watchdog: same call in a row, minutes without activity (0: off) |
+| `step_check_minutes` | 10 | Longest run of a step's `@check(command)` before `pm report --done` ticks it |
 | `explore_model`, `explore_budget`, `explore_max`, `explore_auto` | sonnet, 1, 3, true | Night exploration |
 | `audit_model`, `audit_budget` | empty (= `explore_model`), 1.5 | Audit, on demand only: model and dollar ceiling |
 | `article_model`, `article_budget` | empty (= `explore_model`), 2 | Articles, on demand only: model and dollar ceiling |
