@@ -28,7 +28,8 @@ from pm_i18n import canon, t, word
 WHO = ("ai", "me", "wait")
 SIZES = ("S", "M", "L")
 BOX = re.compile(r"^\s*-\s*\[([ xX])\]\s*(.*)$")
-MARKER = re.compile(r"(?:^|\s+)@(ai|ia|me|toi|wait|attente|size|taille|due|pour)(?:\(([^()]*)\))?\s*$", re.I)
+MARKER = re.compile(r"(?:^|\s+)@(ai|ia|me|toi|wait|attente|size|taille|due|pour|check|verif|vérif)(?:\(([^()]*)\))?\s*$",
+                    re.I)
 
 
 def normal(s):
@@ -54,9 +55,10 @@ def likeness(a, b):
 
 # ───────────────────────────── steps ─────────────────────────────
 def parse(text):
-    """{raw, title, who, size, wait, due}. `raw` identifies the step in actions, `title` is for display."""
+    """{raw, title, who, size, wait, due, check}. `raw` identifies the step in actions, `title` is for display.
+    `check`: the command `pm report --done` runs before ticking the step (exit code 0 = done)."""
     raw = text.strip()
-    e, s = {"raw": raw, "title": raw, "who": "", "size": "", "wait": "", "due": ""}, raw
+    e, s = {"raw": raw, "title": raw, "who": "", "size": "", "wait": "", "due": "", "check": ""}, raw
     while True:
         m = MARKER.search(s)
         if not m:
@@ -70,6 +72,8 @@ def parse(text):
             e["size"] = v.upper()
         elif k == "due" and date_ok(v):
             e["due"] = v
+        elif k == "check" and v:
+            e["check"] = v
         else:
             break                              # unknown or malformed marker: it stays visible
         s = s[:m.start()].rstrip()
@@ -84,7 +88,7 @@ def date_ok(v):
         return False
 
 
-def compose(title, who="", size="", wait="", due=""):
+def compose(title, who="", size="", wait="", due="", check=""):
     """Step text with its markers, written in the configured language."""
     s = " ".join(str(title).split())
     if who == "wait":
@@ -95,6 +99,9 @@ def compose(title, who="", size="", wait="", due=""):
         s += f" @{word('marker', 'size')}({size})"
     if due and date_ok(due):
         s += f" @{word('marker', 'due')}({due})"
+    check = " ".join(re.sub(r"[()]", " ", str(check or "")).split())
+    if check:
+        s += f" @{word('marker', 'check')}({check})"
     return s
 
 

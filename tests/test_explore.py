@@ -215,6 +215,15 @@ class Vetting(Base):
 
 
 class Decisions(Base):
+    def test_a_proposed_check_enters_the_card_when_kept(self):
+        e = self.explore([step(check=f"{Path(sys.executable).name} -m unittest -q"),
+                          step("Write the doc of the receiver module", check="no-such-program --run")])
+        a, b = e["items"][0], e["items"][1]
+        self.assertTrue(a["check"].endswith("-m unittest -q"))
+        self.assertEqual(b["check"], "")                                   # its program does not exist
+        x.decide(self.id, a["id"], "accept")
+        self.assertIn(f"@check({a['check']})", self.opened()[-1])
+
     def test_accept_a_step(self):
         i = self.explore([step()])["items"][0]
         x.decide(self.id, i["id"], "accept")

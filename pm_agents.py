@@ -113,7 +113,10 @@ behaviour), have it checked by a fresh read-only subagent that did not write it:
 mission, running the tests or the program. Fix what it finds. Wait for every subagent you started, even one run in \
 the background: your session ends with your final message, and a subagent still at work is killed with it. Never end \
 on “I will check it when it is done”.
-4. After a checked major step forward, run `{pm} report {id} "..."` as CLAUDE.local.md explains. Only you report, \
+4. A step of the card ending with `@check(command)` is ticked only if that command passes: run it yourself first; \
+`--done` runs it again and leaves the step open if it fails. A step you add may carry its check (short, under 10 \
+minutes, no parentheses).
+5. After a checked major step forward, run `{pm} report {id} "..."` as CLAUDE.local.md explains. Only you report, \
 never a subagent. In analysis mode, do not report.
 
 Limits

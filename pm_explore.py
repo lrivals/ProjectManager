@@ -18,6 +18,8 @@ import json
 import os
 import re
 import secrets
+import shlex
+import shutil
 import signal
 import subprocess
 import sys
@@ -90,6 +92,8 @@ as `S` or `M`. Keep `L` only if it cannot be divided.
 - `reason`: what it unblocks or finishes, in one or two sentences. State the gain, do not repeat the title.
 - `criterion`: the observation that proves it is done, checkable by a third party: a file that exists, a command that \
 passes, a number reached. "It is clean" is not a criterion.
+- `check`: for `ai`, when one exists, the exact shell command read in the project that exits with 0 once the step is \
+done (a test file, a script): short, under 10 minutes, no parentheses, nothing sent or deleted. Otherwise empty.
 - `mission`: for `ai`, the full text given to an agent that saw neither this exchange nor the digest, 2000 characters \
 at most: the useful context; the files to read, with their path from the project folder; the expected result; what \
 must not be touched; how to check, with the exact command if you read it in the project. Do not ask for a commit, a \
@@ -159,7 +163,7 @@ def schema():
         summary=_S,
         steps={"type": "array", "items": _object(
             title=_S, who={"type": "string", "enum": list(pm_tracking.WHO)}, wait=_S,
-            size={"type": "string", "enum": list(pm_tracking.SIZES)}, reason=_S, criterion=_S, mission=_S, source=_SOURCE,
+            size={"type": "string", "enum": list(pm_tracking.SIZES)}, reason=_S, criterion=_S, check=_S, mission=_S, source=_SOURCE,
             notes=_NOTES)},
         decisions={"type": "array", "items": _object(
             question=_S, summary=_S, options={"type": "array", "items": _S}, recommendation=_S, details=_S, reason=_S,
@@ -346,7 +350,7 @@ def _assemble(p, roots, parts, ceiling):
 
 
 # ───────────────────────────── vetting (zero tokens) ─────────────────────────────
-MARKS = re.compile(r"(?:^|\s+)@(?:ai|ia|me|toi|wait|attente|size|taille|due|pour)(?:\((?:[^()]|\([^()]*\))*\))?\s*$", re.I)
+MARKS = re.compile(r"(?:^|\s+)@(?:ai|ia|me|toi|wait|attente|size|taille|due|pour|check|verif|vérif)(?:\((?:[^()]|\([^()]*\))*\))?\s*$", re.I)
 SECRET_FILES = re.compile(r"^\.env|^id_(rsa|ed25519|ecdsa)|\.(pem|key|p12|pfx|kdbx)$", re.I)
 BULLET = re.compile(r"^\s*(?:\[[ xX]\]\s*|[-*+]\s+|#+\s+)+")
 
@@ -423,7 +427,24 @@ def _step(p, d, known):
     known["step"].append(title)
     known["decision"].append(title)
     return {"title": title, "who": who, "wait": one_line(d.get("wait"), 80) if who == "wait" else "",
-            "size": size, "criterion": one_line(d.get("criterion"), 400), "mission": one_line(d.get("mission"), 2500)}
+            "size": size, "criterion": one_line(d.get("criterion"), 400), "mission": one_line(d.get("mission"), 2500),
+            "check": _check(p, d.get("check")) if who == "ai" else ""}
+
+
+def _check(p, cmd):
+    """A proposed check is kept only if its program exists (on the PATH or in the project) and pm would run it.
+    Without AI: a command that cannot run would leave the step open for ever."""
+    cmd = one_line(re.sub(r"[()]", " ", str(cmd or "")), 300)
+    try:
+        first = shlex.split(cmd)[0] if cmd else ""
+    except ValueError:
+        return ""
+    first = next((w for w in shlex.split(cmd) if "=" not in w), "") if "=" in first else first
+    if not first or pm.CHECK_REFUSED.search(cmd):
+        return ""
+    if shutil.which(first) or any((d / first).exists() for d in p.paths() if d.is_dir()):
+        return cmd
+    return ""
 
 
 def _decision(p, d, known):
@@ -804,7 +825,8 @@ def decide(pid, iid, choice):
             with pm.lock():
                 p.load()
                 if not any(not e["done"] and normal(e["title"]) == normal(it["title"]) for e in pm_tracking.steps(p)):
-                    pm.add_step(p, pm_tracking.compose(it["title"], it["who"], it["size"], it["wait"]))
+                    pm.add_step(p, pm_tracking.compose(it["title"], it["who"], it["size"], it["wait"],
+                                                       check=it.get("check", "")))
         it["status"] = "accepted" if choice == "accept" else "rejected"
         it["handled"] = time.time()
         _save(pid, state)

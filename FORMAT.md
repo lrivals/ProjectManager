@@ -39,7 +39,10 @@ last_activity: <YYYY-MM-DD>
 ```
 
 Step markers, at the end of the line: `@ai` (an agent can finish and check it alone), `@me` (only you), `@wait(cause)`
-(blocked by hardware or a third party), `@size(S|M|L)` and `@due(YYYY-MM-DD)`.
+(blocked by hardware or a third party), `@size(S|M|L)`, `@due(YYYY-MM-DD)` and `@check(command)`: `pm report --done`
+runs the command (in the project folder, at most `step_check_minutes`) and ticks the step only if it exits with 0. No
+parentheses in the command; you, an agent or an accepted proposal may write it; a few dangerous commands (sudo,
+recursive deletion, `git push`, ssh…) are refused. Ticking by hand in the interface does not run it.
 
 ## tracking: counting progress in the project's files
 

@@ -20,6 +20,9 @@ Options répétables : `--jalon`, `--decision`, `--ajout` (frise), `--etat` et `
 « {state} »), `--fait`, `--etape`, `--blocage`, `--debloque`. Ce qui devient faux se retire avec `--perime` ou `--debloque`.
 Finir chaque nouvelle étape par `@{ai}` (un agent peut la faire et la vérifier seul sur ce PC), `@{me}` (décision, relecture,
 envoi : {user} seul) ou `@{wait}(cause)` (matériel, réponse d'un tiers).
+Une étape qui finit par `@verif(commande)` n'est cochée que si la commande passe : lance-la d'abord toi-même ; `--fait`
+la relance et laisse l'étape ouverte si elle échoue. Une nouvelle étape peut porter sa vérification : courte, moins de
+10 minutes, sans parenthèses.
 Voir la fiche : `pm show {id}`. N'indiquer que ce qui est fait et vérifié ; `--avancement N` seulement s'il se justifie.
 Écrire entre guillemets doubles, sans `$` ni accent grave.
 

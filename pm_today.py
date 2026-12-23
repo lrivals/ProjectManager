@@ -76,7 +76,7 @@ def today(projects=None, runs=None, live=None, jobs=None):
                                   "title": t("PR {n} is already merged", n=n),
                                   "detail": t("Step to tick or rewrite: {s}", s=e["title"])})
             base = {"key": f"e:{pid}:{e['raw']}", **who, "raw": e["raw"], "title": e["title"]}
-            extra = {"size": e["size"], "due": e["due"]}
+            extra = {"size": e["size"], "due": e["due"], "check": e.get("check", "")}
             if e["who"] == "ai":
                 k = kept.get(pm_tracking.normal(e["title"]), {})
                 ready.append({**base, **extra, "origin": "card", "detail": k.get("reason", ""), "source": k.get("source"),
