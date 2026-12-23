@@ -114,8 +114,8 @@ class Pointer(unittest.TestCase):
 
 class Documentation(unittest.TestCase):
     """The README and `pm help` follow the code: a new command or setting must be documented."""
-    INTERNAL = {"hook-start", "hook-end", "hook-commit", "agent-run", "explore-run", "explore-auto", "job-run",
-                "slides-auto"}                    # run by hooks, cron or pm itself
+    INTERNAL = {"hook-start", "hook-end", "hook-prompt", "hook-stop", "hook-commit", "agent-run", "explore-run",
+                "explore-auto", "job-run", "slides-auto"}                    # run by hooks, cron or pm itself
 
     def test_every_command_is_documented(self):
         import re

@@ -137,6 +137,7 @@ is an estimate, shown as such.
 |---|---|---|
 | You open Claude Code in a project folder | `SessionStart` hook: marks the session open, injects the compact card (~250 tokens) | ~0 |
 | A major step forward | Claude runs `pm report <id> "…"` by itself, as `CLAUDE.local.md` asks | ~0 |
+| You write “end of session” (or “fin de session”) | `UserPromptSubmit` hook: Claude makes its last `pm report` (finished steps ticked); after its answer the `Stop` hook closes the session, as when you close Claude Code below. An orchestrator answered this way ends as finished | ~0, then ~5k if needed |
 | You close Claude Code | `SessionEnd` hook: commits, changed files and a transcript excerpt, then a report written by **haiku** | ~5k tokens |
 | You work outside Claude (editor, LaTeX, commits) | `cron` runs `pm scan` every 20 min; 60 min of silence closes the session | 0, then ~5k |
 | Monday morning, computer on | `pm weekly`: review, priorities, plan of the week (**sonnet**) | a few thousand tokens |
@@ -228,11 +229,19 @@ instructions, splits the mission, delegates to subagents, checks, then reports w
 
 | Mode | What it may do |
 |---|---|
+| `plan` (default for your launches) | First a read-only turn: the plan, with its questions and proposed answers. Your answer approves it and resumes the same session in `agent_plan_then` (`auto` by default) |
 | `auto` | Change files and run commands; an automatic check blocks risky actions |
 | `edit` | Change files; commands not already allowed, tests included, are refused |
 | `analysis` | Read and propose a plan, change nothing |
 
 - If it needs a decision, it stops and waits for your answer; your answer resumes the same session.
+- **Its method** follows the published practice on agent orchestration (Anthropic, Cognition, Google, MAST): the effort
+  sized to the mission (no subagent for a small one, 3 to 5 at a time at most); subagents read in parallel freely but
+  write in parallel only on separate files, each in its own worktree; a short brief for each (scope, what not to touch,
+  done criterion, a short answer); a significant change checked by a fresh read-only subagent that did not write it.
+- **Loop watchdog**, without AI: a turn that repeats the same tool call `agent_loop_repeat` times in a row, goes round
+  the same two actions for 12 calls, or shows nothing for `agent_idle_minutes`, is stopped as *blocked*, with the
+  reason. Running the tests after each different fix is not a loop.
 - **Isolated copy**: it works in a git worktree, on the branch `worktree-pm-<id>`. Merging it is up to you.
 - **Queue**: beyond `agent_max` agents, the others wait. One agent at a time per folder, unless isolated.
 - **Ceiling**: an API-equivalent cost ceiling per turn. Beyond it, the agent stops; answer "continue" for a new turn.
@@ -242,7 +251,9 @@ instructions, splits the mission, delegates to subagents, checks, then reports w
 ### Autonomous projects
 
 A project set to `autonomy: full` (`pm set <id> autonomy full`) moves on by itself: at each scan, if one of its
-repositories has no agent and the quota allows it, an agent resumes the work there. It commits and merges locally; it
+repositories has no agent and the quota allows it, an agent resumes the work there (always in `auto`: nobody answers a
+plan at night). It first runs the project's tests and fixes what is broken, then carries one step at a time through
+with its tests, and leaves the repository clean. It commits and merges locally; it
 pushes only if you set `"pace_push": true`. The weekly-quota ceiling (`explore_quota`, 70 % by default, 100 % in the
 last `pace_release` hours before the reset) applies to every automatic call. `pm pace` shows where things stand.
 
@@ -272,6 +283,33 @@ pm job add -p <id> --colab --hours 4 "training on Colab"    # followed, not laun
   `compute_agent_share` (75 %) of the machine.
 - `--gpu` needs a working NVIDIA driver (`nvidia-smi`); one GPU job at a time.
 
+## Google Drive space
+
+Projects that keep their datasets on Google Drive for Colab (a `tools/get_datasets.sh` whose `DRIVE_REMOTE` names
+`<remote>:<Folder>/data`, as the drive-data-archives layout does) fill the same Drive. `pm drive` keeps them within it:
+
+```bash
+pm drive [--refresh]                        # free space, then per project: archives and runs, their state and need
+pm drive need <id>/<item> soon              # now | soon | later | never; --redownload "command" if it comes back so
+pm drive plan                               # what to erase so that the uploads needed now or soon fit
+pm drive free <id>/<item>…                  # erase for good, after a confirmation
+pm drive push <id>/<dataset>                # queue `tools/get_datasets.sh push <dataset>` as a job
+```
+
+- Items: one archive `<Folder>/data/<dataset>.tar` per dataset, and run folders under `<Folder>/runs/` grouped by
+  their first `drive_runs_depth` folders (one under `drive_runs_min_mb` joins its parent). Anything else of the Drive
+  (your own files, mail and photos) is counted, never touched.
+- Only what can come back without the Drive can be erased: the archive is still in `data_archives/` with the same
+  size, the dataset is still ready on the computer, it was declared re-downloadable, or every file of a run folder is
+  in the repository (harvested). This is checked again on the Drive and on the computer right before erasing.
+- Erasing skips the trash, because Drive counts it in the quota. Each erase goes to `state/drive/journal.jsonl` with
+  the way to get the item back.
+- The plan leaves `drive_margin_gb` free. It takes the least needed first (never, then later, then soon; never what
+  is needed now), then the projects with the lowest score, then the biggest items. In the interface (Agents › Drive)
+  the plan comes ticked; you change the needs and the ticks, then erase.
+- The scan measures again every `drive_refresh_hours` (`drive_auto`). Telegram tells you once when an upload needed
+  now or soon no longer fits.
+
 ## Telegram (optional)
 
 `pm telegram` links a bot in two minutes: create one with @BotFather, paste its token, send the code shown.
@@ -299,7 +337,9 @@ arrives as its PDF, except for a card with `drive: no`, whose PDF stays on the c
 | `idle_minutes` | 60 | Silence that closes an inferred session |
 | `model_session` / `model_weekly` | haiku / sonnet | Models of the reports and of the weekly review |
 | `story_model`, `story_auto` | empty (= `model_session`), true | Words of the projects' paths: model, and whether the scan names new nodes |
-| `agent_model`, `agent_mode`, `agent_budget`, `agent_max` | opus, auto, 10, 3 | Orchestrator defaults |
+| `agent_model`, `agent_mode`, `agent_budget`, `agent_max` | opus, plan, 10, 3 | Orchestrator defaults |
+| `agent_plan_then` | auto | Mode of a `plan` launch once you approve its plan (`auto` or `edit`) |
+| `agent_loop_repeat`, `agent_idle_minutes` | 5, 60 | Loop watchdog: same call in a row, minutes without activity (0: off) |
 | `explore_model`, `explore_budget`, `explore_max`, `explore_auto` | sonnet, 1, 3, true | Night exploration |
 | `audit_model`, `audit_budget` | empty (= `explore_model`), 1.5 | Audit, on demand only: model and dollar ceiling |
 | `article_model`, `article_budget` | empty (= `explore_model`), 2 | Articles, on demand only: model and dollar ceiling |
@@ -309,6 +349,8 @@ arrives as its PDF, except for a card with `drive: no`, whose PDF stays on the c
 | `compute_active`, `compute_idle`, `compute_idle_minutes` | 0.6, 0.9, 15 | Share of the machine heavy jobs may take while you work, while you are away, and when you count as away |
 | `compute_starve_hours`, `compute_ram_margin_gb`, `compute_agent_share` | 6, 4, 0.75 | Wait after which nothing passes ahead of a job; memory always left free; ceiling of a job asked by an agent |
 | `slides_drive` | empty | rclone destination of the Friday decks, e.g. `gdrive:ProjectManager-Slides` |
+| `drive_auto`, `drive_refresh_hours`, `drive_margin_gb` | true, 3, 5 | Drive space: measured by the scan, how often, room the plan always leaves free |
+| `drive_runs_depth`, `drive_runs_min_mb` | 3, 100 | Run folders on the Drive: grouped by their first folders; a smaller group joins its parent |
 | `editor` | `code` | Command that opens a folder in your editor |
 | `ui_port` | 8765 | Port of the interface |
 | `notifications` | true | Desktop notifications through `notify-send` |
@@ -341,6 +383,7 @@ pm new <id> "Name" path/to/folder
 pm agent <id> "Mission" --mode analysis   # --model, --budget, --worktree, --folder, --after
 pm agents / pm agent-reply <run> "..." / pm agent-stop <run>
 pm machine / pm jobs / pm job add -p <id> --cpus 8 --ram 12 --hours 3 -- <command>
+pm drive [--refresh] / pm drive plan / pm drive need|free|push <id>/<item>
 pm weekly / pm slides / pm pace / pm summarize --all
 pm ui [--stop]                    # the interface
 pm render                         # regenerate dashboard.html

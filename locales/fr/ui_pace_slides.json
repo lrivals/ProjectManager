@@ -46,5 +46,10 @@
  "decisions": "décisions",
  "Next slide": "Diapositive suivante",
  "Previous slide": "Diapositive précédente",
- "active projects": "projets actifs"
+ "active projects": "projets actifs",
+ "deadline {d}: nothing launched until {r}": "heure butoir {d} : rien lancé avant {r}",
+ ", {n} agent(s) running": ", {n} agent(s) en cours",
+ "pace: agent {id} stopped, deadline {d}": "rythme : agent {id} arrêté, heure butoir {d}",
+ "Deadline {d}: last launch {l}, agents told to finish, launches again at {r}": "Heure butoir {d} : dernier lancement {l}, les agents sont prévenus, reprise à {r}",
+ "would end after the deadline": "finirait après l'heure butoir"
 }

@@ -41,6 +41,14 @@ class Orchestrators(unittest.TestCase):
         a = next(x for x in reversed(calls()) if x["prompt"] == "Take B")["args"]
         self.assertEqual(a[a.index("--resume") + 1], r["sid"])
 
+    def test_end_of_session_reply(self):
+        r = finished(ag.launch(self.p, "DOUBT")["id"])
+        r2 = finished(ag.reply(r["id"], "fin de session DOUBT")["id"])
+        self.assertEqual(r2["status"], "done")                    # finished, even if the agent asks again
+        self.assertIn("report demo", calls()[-1]["prompt"])
+        r3 = finished(ag.reply(r["id"], "DOUBT again")["id"])
+        self.assertEqual(r3["status"], "question")
+
     def test_failure_shows_the_cause(self):
         r = finished(ag.launch(self.p, "CRASH")["id"])
         self.assertEqual(r["status"], "failed")

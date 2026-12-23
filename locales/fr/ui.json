@@ -452,5 +452,7 @@
  "Approve and launch {n} tasks": "Approuver et lancer {n} tâches",
  "{n} plan approved": "{n} plan approuvé",
  "{n} plans approved": "{n} plans approuvés",
- "Approve the plan": "Valider le plan"
+ "Approve the plan": "Valider le plan",
+ "Plan first": "Plan d'abord",
+ "Reads the project and prepares a plan with its questions, without changing anything. Your answer approves it and starts the work.": "Lit le projet et prépare un plan avec ses questions, sans rien modifier. Ta réponse l'approuve et lance le travail."
 }

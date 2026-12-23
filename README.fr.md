@@ -97,6 +97,26 @@ systemd utilisateur qui lui impose ce qu'elle a déclaré ; à ton retour, les t
 mettent leurs calculs lourds en file ; une tâche demandée par un agent attend ton accord, sauf en `autonomie: libre`.
 Détails et réglages `compute_*` : [README anglais](README.md#heavy-computations).
 
+## Place sur Google Drive
+
+Les projets qui gardent leurs jeux sur Google Drive pour Colab (un `tools/get_datasets.sh` dont `DRIVE_REMOTE` vaut
+`<remote>:<Dossier>/data`) remplissent le même Drive. `pm drive` les y fait tenir :
+
+```bash
+pm drive [--refresh]                        # place libre, puis par projet : archives et runs, état et besoin
+pm drive need <id>/<élément> soon           # now | soon | later | never ; --redownload "commande" s'il se retélécharge
+pm drive plan                               # ce qu'il faut effacer pour que les envois utiles maintenant ou bientôt tiennent
+pm drive free <id>/<élément>…               # efface définitivement, après confirmation
+pm drive push <id>/<jeu>                    # met `tools/get_datasets.sh push <jeu>` dans la file de calcul
+```
+
+Seul ce qui revient sans le Drive peut être effacé (archive encore dans `data_archives/`, jeu prêt sur l'ordinateur,
+jeu déclaré retéléchargeable, runs rapatriés), et c'est revérifié juste avant. L'effacement ne passe pas par la
+corbeille, qui compte dans le quota ; chaque effacement est noté dans `state/drive/journal.jsonl`. Le plan garde
+`drive_margin_gb` libres et prend d'abord le moins utile. Dans l'interface (Agents › Drive), le plan arrive coché : tu
+changes les besoins et les coches, puis tu effaces. Tes fichiers perso, tes mails et tes photos sont comptés, jamais
+touchés.
+
 ## Audit et articles
 
 ```bash
@@ -116,10 +136,16 @@ l'architecture de ProjectManager : [README anglais](README.md#architecture).
 
 ## Agents, rythme et Telegram
 
-Un orchestrateur travaille en mode `auto`, `edit` (édition) ou `analysis` (analyse), éventuellement dans une copie
-isolée (worktree git). Sa consigne lui interdit push, publication, suppression de données et commits non demandés :
+Un orchestrateur travaille en mode `plan` (par défaut quand c'est toi qui le lances : un premier tour en lecture seule
+prépare le plan et ses questions, ta réponse l'approuve et lance le travail en `agent_plan_then`, `auto` par défaut),
+`auto`, `edit` (édition) ou `analysis` (analyse), éventuellement dans une copie isolée (worktree git). Sa méthode suit
+les bonnes pratiques publiées : effort dosé (pas de sous-agent pour une petite mission, 3 à 5 au plus), lecture en
+parallèle libre mais écriture en parallèle seulement dans des worktrees séparés, et vérification d'un changement
+important par un sous-agent neuf en lecture seule. Un **détecteur de boucle** sans IA arrête (statut *bloqué*) un tour
+qui répète le même appel (`agent_loop_repeat`, 5) ou reste muet (`agent_idle_minutes`, 60 min). Sa consigne lui interdit push, publication, suppression de données et commits non demandés :
 **c'est une consigne, pas un bac à sable, relis son travail.** Un projet en `autonomie: libre` avance seul quand le
-quota le permet ; il ne pousse que si `"pace_push": true`. Le plafond hebdomadaire (`explore_quota`, 70 % par défaut)
+quota le permet, toujours en `auto` : il lance d'abord les tests et répare ce qui est cassé, avance d'une étape à la
+fois et laisse le dépôt propre. Il ne pousse que si `"pace_push": true`. Le plafond hebdomadaire (`explore_quota`, 70 % par défaut)
 s'applique à toute l'automatisation.
 
 `pm telegram` relie un bot (@BotFather) : `/today`, `/decisions`, `/launch`, `/agents`, `/projects`, `/check`,

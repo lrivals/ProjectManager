@@ -352,6 +352,37 @@ class Sessions(unittest.TestCase):
         self.assertFalse(pm.session_end(p, sid="s"))
         self.assertEqual(pm.jload(pm.PENDING / f"{p.id}.json", {})["files"], ["yesterday.py"])
 
+    def test_end_of_session_phrase(self):
+        for x in ("fin de session", "Fin de session !", "ok fin de session merci", "End of session, thanks",
+                  "<ide_opened_file>The user opened a.pdf</ide_opened_file>fin de la session"):
+            self.assertTrue(pm.asks_end(x), x)
+        for x in ("", "quand je dis fin de session l'agent doit se mettre en terminé et la fiche être mise à jour",
+                  "explique la fin de session", "session"):
+            self.assertFalse(pm.asks_end(x), x)
+
+    def hook(self, f, **d):
+        with mock.patch.object(pm, "hook_input", return_value=d), mock.patch.object(pm, "headless", return_value=False):
+            return quiet(f)
+
+    def test_end_of_session_closes_after_the_answer(self):
+        p = project()
+        cwd = str(TMP / p.id)
+        self.hook(pm.hook_prompt, cwd=cwd, session_id="s", prompt="do the work")
+        self.assertIn("s", pm.sessions()[p.id])              # opened even without SessionStart (resumed chat)
+        self.file(p)
+        said = self.hook(pm.hook_prompt, cwd=cwd, session_id="s", prompt="fin de session")
+        self.assertIn(f"report {p.id}", said)
+        self.assertIn("s", pm.sessions()[p.id])              # the agent answers first
+        self.hook(pm.hook_stop, cwd=cwd, session_id="other", transcript_path=write_transcript(ask("hi")))
+        self.assertIn("s", pm.sessions()[p.id])              # another session's answer closes nothing
+        self.hook(pm.hook_stop, cwd=cwd, session_id="s", transcript_path=write_transcript(ask("fin de session")))
+        self.assertNotIn(p.id, pm.sessions())
+        self.assertTrue((pm.PENDING / f"{p.id}.json").exists())
+        self.hook(pm.hook_stop, cwd=cwd, session_id="s", transcript_path=write_transcript(ask("fin de session")))
+        self.assertEqual(len(events("session_end", p.id)), 1)  # once
+        self.hook(pm.hook_prompt, cwd=cwd, session_id="s", prompt="one more thing")
+        self.assertIn("s", pm.sessions()[p.id])              # the talk goes on: open again
+
     def test_resumed_session(self):
         p = project()
         pm.session_start(p, sid="s")

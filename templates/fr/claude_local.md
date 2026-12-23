@@ -6,7 +6,7 @@ Ci-dessous, `pm` abrège `{pm}` : écrire la commande complète.
 |---|---|---|
 | Début de session | automatique (hook) | Session marquée ouverte, fiche du projet injectée. Si la fiche contredit ce que tu vois dans le dossier, corrige-la avec `pm report`. |
 | Avancée majeure | **toi, sans attendre qu'on te le demande** | `pm report` (voir dessous). |
-| Fin de session | automatique (hook) | Commits, fichiers modifiés et CR, puis mise à jour de la fiche. Rien à lancer. |
+| Fin de session | automatique (hook) : à la fermeture, ou quand l'utilisateur écrit « fin de session » | Commits, fichiers modifiés et CR, puis mise à jour de la fiche. Sur « fin de session » : fais ton dernier `pm report` (étapes finies avec --done) si quelque chose n'est pas encore rapporté, puis réponds brièvement. |
 
 **Avancée majeure** : lot, tâche ou sprint terminé ; décision qui engage la suite ; résultat mesuré ;
 livraison ; blocage découvert ou levé. Pas un commit courant, ni une étape intermédiaire.

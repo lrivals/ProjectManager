@@ -34,6 +34,7 @@ import pm_agents as ag
 import pm_brief
 import pm_compute
 import pm_docs
+import pm_drive
 import pm_article
 import pm_audit
 import pm_explore
@@ -259,7 +260,8 @@ def do_plan(d):
     if steps and d.get("launch", True):
         mission = (f"Choices {pm.user()} made for this plan (follow them, do not ask them again):\n" + "\n".join(taken)
                    if taken else "")
-        r = ag.launch(pm.Project(p.id), mission, steps, d.get("model"), d.get("mode"), d.get("budget"),
+        mode = ag.plan_then() if ag.MODE_ALIASES.get(d.get("mode"), d.get("mode")) in (None, "", "plan") else d.get("mode")
+        r = ag.launch(pm.Project(p.id), mission, steps, d.get("model"), mode, d.get("budget"),      # the plan is approved
                       worktree=bool(d.get("worktree")), queue=True, details="\n\n".join(details))
         out.update(id=r["id"], queued=r["status"] == "queued")
     return out
@@ -375,6 +377,19 @@ def do_editor(d):
                      stderr=subprocess.DEVNULL, start_new_session=True)
 
 
+def do_drive_refresh(d):
+    if not pm_drive.refreshing():
+        pm.detach("drive", "--refresh", "--quiet")
+    return {"refreshing": True}
+
+
+def do_drive_free(d):
+    ids = d.get("items")
+    if not isinstance(ids, list) or not ids or len(ids) > 200 or not all(isinstance(x, str) for x in ids):
+        raise ag.Refused(t("Tick the items to erase."))
+    return pm_drive.free(ids)
+
+
 ACTIONS = {
     "step": do_step, "new-step": do_new_step, "card": do_card, "event": do_event,
     "launch": do_launch, "launch-batch": do_launch_batch, "plan": do_plan, "editor": do_editor, "retype": do_retype, "explore": do_explore,
@@ -390,6 +405,10 @@ ACTIONS = {
     "stop": lambda d: {"id": ag.stop(str(d.get("run")))["id"]},
     "go": lambda d: {"queued": ag.go_anyway(str(d.get("run")))["status"] == "queued"},
     "terminal": lambda d: ag.open_terminal(str(d.get("run"))),
+    "drive-refresh": do_drive_refresh, "drive-free": do_drive_free,
+    "drive-need": lambda d: pm_drive.set_need(line(d.get("item"), 300), str(d.get("need") or ""),
+                                              None if d.get("redownload") is None else line(d.get("redownload"), 500)),
+    "drive-push": lambda d: {"id": pm_drive.push(line(d.get("item"), 300))["id"]},
     **{f"job-{k}": (lambda f: lambda d: {"id": f(pm_compute.find_job(str(d.get("job") or "")))["id"]})(f)
        for k, f in (("approve", pm_compute.approve), ("stop", pm_compute.stop), ("first", pm_compute.first),
                     ("done", pm_compute.done), ("retry", pm_compute.retry))},
@@ -482,6 +501,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, {"v": v} if v == q.get("v") else {"v": v, **s})
             if u.path == "/api/machine":
                 return self.send(200, pm_compute.view())
+            if u.path == "/api/drive":
+                return self.send(200, pm_drive.view())
             if u.path == "/api/job-log":
                 return self.send(200, {"log": pm_compute.tail(pm_compute.find_job(q.get("job", "")), 200)})
             if u.path == "/api/journal":
