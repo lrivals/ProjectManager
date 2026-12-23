@@ -37,9 +37,11 @@ For this project, {user} allows commits and local merges{push} (never force-push
 unmerged branch or data, or bypass hooks).
 
 Resume where the work stopped: `git status`, `git log --all --oneline -20`, open PRs (`gh pr list`), the repository's \
-tracking documents. First finish what is started (unmerged branch, red CI, PR to merge), then choose the most useful \
-next step that can be done without {user}: no hardware, no sudo, no key or account to create. Carry it through with \
-its tests, then commit{push_short}.
+tracking documents. Before any new work, run the project's tests (or its quickest check) and fix first what is \
+broken. Then finish what is started (unmerged branch, red CI, PR to merge), then choose the most useful next step that \
+can be done without {user}: no hardware, no sudo, no key or account to create. One step at a time: carry it through \
+with its tests, then commit{push_short}. Leave the repository clean before your final message: tests green, nothing \
+half done left uncommitted.
 
 Heavy computations (training, benchmark: more than ~10 minutes or more than 4 threads) go through `pm job add` as CLAUDE.local.md explains, never run directly; do not wait for them.
 
@@ -255,7 +257,7 @@ def step(now_ts=None, say=lambda m: None):
             return None
         p, d = min(cands, key=lambda c: state.get(str(c[1]), {}).get("last", 0))  # the least served first
         try:
-            r = ag.launch(p, mission(p, d), folder=str(d))
+            r = ag.launch(p, mission(p, d), mode="auto", folder=str(d))      # nobody answers a plan at night
         except ag.Refused as x:
             say(t("pace: {x}", x=x))
             pm.jsave(STATE, state)

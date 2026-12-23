@@ -115,7 +115,10 @@ DEFAULT_CONFIG = {
     "max_walk_files": 30000,
     "ui_port": 8765,
     "agent_model": "opus",         # orchestrators: model, autonomy, cost ceiling, how many in parallel
-    "agent_mode": "auto",
+    "agent_mode": "plan",          # launched by you: a read-only plan first, your answer starts the work…
+    "agent_plan_then": "auto",     # …in this mode (auto or edit). The autonomous agents (pace) always run in auto
+    "agent_loop_repeat": 5,        # a turn is stopped (blocked) after the same tool call this many times in a row…
+    "agent_idle_minutes": 60,      # …or after this long without any activity (0: never)
     "agent_budget": 10,            # API-equivalent dollars, per turn
     "agent_max": 3,
     "explore_model": "sonnet",     # explorer: model, ceiling per project, projects per night, share of the weekly quota

@@ -260,7 +260,8 @@ def do_plan(d):
     if steps and d.get("launch", True):
         mission = (f"Choices {pm.user()} made for this plan (follow them, do not ask them again):\n" + "\n".join(taken)
                    if taken else "")
-        r = ag.launch(pm.Project(p.id), mission, steps, d.get("model"), d.get("mode"), d.get("budget"),
+        mode = ag.plan_then() if ag.MODE_ALIASES.get(d.get("mode"), d.get("mode")) in (None, "", "plan") else d.get("mode")
+        r = ag.launch(pm.Project(p.id), mission, steps, d.get("model"), mode, d.get("budget"),      # the plan is approved
                       worktree=bool(d.get("worktree")), queue=True, details="\n\n".join(details))
         out.update(id=r["id"], queued=r["status"] == "queued")
     return out

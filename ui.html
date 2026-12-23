@@ -462,7 +462,7 @@ const sansRep = t => String(t).replace(/(\s+@(ai|ia|me|toi|wait|attente|size|tai
 const arrete = p => p.status === "active" && ecart(p.last) > 21;
 const tri = { priority: [T("Priority"), (a, b) => b.score - a.score], activity: [T("Recent activity"), (a, b) => b.last.localeCompare(a.last)], progress: [T("Progress"), (a, b) => b.progress - a.progress], due: [T("Due date"), (a, b) => (a.due || "9").localeCompare(b.due || "9") || b.score - a.score], name: [T("Name"), (a, b) => a.name.localeCompare(b.name, LOC)] };
 const ETAT = { running: [T("Running"), "live"], queued: [T("Queued"), ""], question: [T("Waiting for your answer"), "warn"], blocked: [T("Blocked"), "warn"], done: [T("Finished"), "ok"], failed: [T("Failed"), "bad"], stopped: [T("Stopped"), ""], interrupted: [T("Interrupted"), "bad"] };
-const MODE = { auto: [T("Autonomous"), T("Changes files and runs commands. An automatic check blocks risky actions.")], edit: [T("Edit"), T("Changes files. Commands that are not already allowed, tests included, are refused.")], analysis: [T("Analysis"), T("Reads the project and proposes a plan. Changes nothing.")] };
+const MODE = { plan: [T("Plan first"), T("Reads the project and prepares a plan with its questions, without changing anything. Your answer approves it and starts the work.")], auto: [T("Autonomous"), T("Changes files and runs commands. An automatic check blocks risky actions.")], edit: [T("Edit"), T("Changes files. Commands that are not already allowed, tests included, are refused.")], analysis: [T("Analysis"), T("Reads the project and proposes a plan. Changes nothing.")] };
 const etat = r => ETAT[r.status] || [r.status, ""], actif = r => r.status === "running" || r.status === "queued";
 const suiteDe = r => r.after && S.runs.find(x => x.id === r.after);
 const retenu = r => { const a = r.status === "queued" && !r.free && suiteDe(r); return a && !actif(a) && a.status !== "done" ? a : null; };   // the previous one stopped without finishing
@@ -728,7 +728,7 @@ async function approuver(id, lancer, seul) {
   const P = partage(id).plans[0]; if (!P) return;
   const manque = P.dec.find(x => reponse(x) === null);
   if (manque) { dire(T("Answer this question, or choose “Later”: {q}", { q: manque.title }), true); document.getElementById("po0-" + hk(manque.key))?.focus(); return; }
-  const d = S.defaults, r = await faire("plan", { project: id, answers: Object.fromEntries(P.dec.map(x => [x.id, reponse(x)])), keep: [...P.ia, ...P.prop, ...P.corr].filter(garde).map(x => x.origin === "card" ? x.raw : x.id), launch: !!lancer, mode: mem.get("mode", d.mode), model: mem.get("model", d.model), budget: d.budget }, null);
+  const d = S.defaults, r = await faire("plan", { project: id, answers: Object.fromEntries(P.dec.map(x => [x.id, reponse(x)])), keep: [...P.ia, ...P.prop, ...P.corr].filter(garde).map(x => x.origin === "card" ? x.raw : x.id), launch: !!lancer, mode: mem.get("agentMode", d.mode), model: mem.get("model", d.model), budget: d.budget }, null);
   if (!r) return;
   P.dec.forEach(x => { delete N.rep[x.id]; delete BR["d:" + x.key]; });
   if (!seul) dire(r.id ? (r.queued ? T("Plan approved: its agent is queued, it will leave as soon as a place frees up.") : T("Plan approved: an agent is on it. You can close this page.")) : T("Plan approved."));
@@ -740,7 +740,7 @@ const choisis = () => AUJ("ready").filter(x => N.sel.has(x.key));
 function rendreLot() {
   const z = $("#lot"), X = route().v === "aujourdhui" ? choisis() : [], n = new Set(X.map(x => x.project)).size, d = S.defaults;
   if (!n) { if (!z.hidden) { z.hidden = true; z.innerHTML = ""; $("#annonce").textContent = ""; } return; }
-  N.lot ||= { mode: mem.get("mode", d.mode), model: mem.get("model", d.model), budget: d.budget };
+  N.lot ||= { mode: mem.get("agentMode", d.mode), model: mem.get("model", d.model), budget: d.budget };
   if (!MODE[N.lot.mode]) N.lot.mode = d.mode;
   if (z.hidden) {
     z.hidden = false;
@@ -929,7 +929,7 @@ function rendreRun() {
   if (sig !== A.sig) {           // structure: only when the state changes, so as not to touch what is being typed
     A.sig = sig; A.n = 0; const c = aToi(r) ? "q" : etat(r)[1] === "bad" ? "e" : "";
     const df = z.contains(document.activeElement) && document.activeElement.id;
-    z.innerHTML = `<div class="rh"><div><h1><a href="#/projet/${r.project}">${esc(r.name)}</a></h1><div class="pmeta"><span class="tag ${{ live: "ok" }[et[1]] || et[1]}"><span class="dot ${et[1]}"></span>${et[0]}</span>${vif ? `<span class="tag num"><span data-depuis="${r.start}"></span></span>` : file || !r.end ? "" : `<span class="tag num">${duree(r.end - r.start)}</span>`}<span class="tag">${esc(r.model)}</span><span class="tag">${(MODE[r.mode] || [r.mode])[0]}</span>${r.worktree ? `<span class="tag" title="${esc(T("Branch worktree-pm-{id}", { id: r.id }))}">${T("Isolated copy")}</span>` : ""}${r.cost ? `<span class="tag num" title="${esc(T("Estimate at API price"))}">${argent(r.cost)}</span>` : ""}</div></div>
+    z.innerHTML = `<div class="rh"><div><h1><a href="#/projet/${r.project}">${esc(r.name)}</a></h1><div class="pmeta"><span class="tag ${{ live: "ok" }[et[1]] || et[1]}"><span class="dot ${et[1]}"></span>${et[0]}</span>${vif ? `<span class="tag num"><span data-depuis="${r.start}"></span></span>` : file || !r.end ? "" : `<span class="tag num">${duree(r.end - r.start)}</span>`}<span class="tag">${esc(r.model)}</span><span class="tag">${(MODE[r.mode === "plan" && r.approved ? r.then : r.mode] || [r.mode])[0]}</span>${r.worktree ? `<span class="tag" title="${esc(T("Branch worktree-pm-{id}", { id: r.id }))}">${T("Isolated copy")}</span>` : ""}${r.cost ? `<span class="tag num" title="${esc(T("Estimate at API price"))}">${argent(r.cost)}</span>` : ""}</div></div>
       <div class="acts">${vif || file ? `<button class="btn" id="ajout" data-act="alasuite" title="${esc(T("Prepare an agent that will leave when this one has finished"))}">${ico("play")}${T("Queue an agent after it")}</button><button class="btn danger" id="stop" data-act="arreter">${ico("stop")}${file ? T("Remove from the queue") : T("Stop")}</button>` : r.turns ? `<button class="btn" data-act="terminal" title="${esc(T("Resume this session in a terminal"))}">${ico("term")}${T("Terminal")}</button>` : ""}</div></div>
       <p class="mission" data-act="mission" title="${esc(T("Show the whole mission"))}">${r.steps.map(e => "• " + esc(sansRep(e))).join("\n")}${r.steps.length && r.mission ? "\n" : ""}${esc(r.mission)}${r.details ? "\n\n" + esc(r.details) : ""}</p>
       ${prec ? `<p class="small muted" style="margin:-6px 0 14px">${T("Takes over from")} <a href="#/agents/${prec.id}">${esc(intitule(prec).slice(0, 110))}</a></p>` : ""}${suites.length ? `<p class="small muted" style="margin:-6px 0 14px">${T("Queued after it:")} ${suites.map(x => `<a href="#/agents/${x.id}">${esc(intitule(x).slice(0, 110))}</a>`).join(", ")}</p>` : ""}
@@ -987,7 +987,7 @@ async function vJournal(m) {
 let L = null;
 function tiroir(pid, etape, apres) {
   const d = S.defaults; pid = pid || (route().v === "projet" && proj(route().a) ? route().a : [...S.projects].sort(tri.priority[1])[0]?.id); if (!pid) return dire(T("No project. Add one with `pm init` or `pm new`."), true);
-  L = { p: pid, e: new Set(etape ? [etape] : []), mode: mem.get("mode", d.mode), model: mem.get("model", d.model), budget: d.budget, wt: false, dossier: apres?.folder || null, apres: apres?.id, suite: apres ? true : null, mission: L?.p === pid ? L.mission : "" };
+  L = { p: pid, e: new Set(etape ? [etape] : []), mode: mem.get("agentMode", d.mode), model: mem.get("model", d.model), budget: d.budget, wt: false, dossier: apres?.folder || null, apres: apres?.id, suite: apres ? true : null, mission: L?.p === pid ? L.mission : "" };
   if (!MODE[L.mode]) L.mode = d.mode;
   rendreTiroir(); $("#tiroir").showModal(); $("#lMission").focus();
 }
@@ -1151,7 +1151,7 @@ const ACT = {
     if ($("#tiroir").open) $("#tiroir").close();
     const X = choisis(), b = +N.lot.budget, r = await faire("launch-batch", { items: X.map(x => x.origin === "proposal" ? { project: x.project, id: x.id } : { project: x.project, raw: x.raw }), mode: N.lot.mode, model: N.lot.model, budget: b }); if (!r) return;
     const ok = r.launched || [], P = new Set(ok.map(x => x.project)), f = ok.filter(x => x.queued || S.runs.find(y => y.id === x.id)?.status === "queued").length;
-    X.forEach(x => P.has(x.project) && N.sel.delete(x.key)); mem.set("mode", N.lot.mode); mem.set("model", N.lot.model);
+    X.forEach(x => P.has(x.project) && N.sel.delete(x.key)); mem.set("agentMode", N.lot.mode); mem.set("model", N.lot.model);
     if (ok.length) dire(f === ok.length ? pl(f, "{n} agent queued", "{n} agents queued") : pl(ok.length - f, "{n} agent launched", "{n} agents launched") + (f ? T(", {n} queued", { n: f }) : "") + T(". You can close this page, they carry on."));
     refus(r); afficher(false); if ($("#lot").hidden) $("#h-ready")?.focus({ preventScroll: true });
   },
@@ -1229,7 +1229,7 @@ document.addEventListener("submit", async e => {
     if (quoi === "repondre") { const z = f.querySelector("textarea"), v = z.value, k = "r:" + d.r; if (!v.trim()) return z.focus(); if (await faire("reply", { run: d.r, text: v }, T("Message sent, the session resumes"))) { delete BR[k]; if (route().v !== "agents") afficher(false); } if (route().v === "agents") await suivre(); }
     if (quoi === "lancer") {
       const r = await faire("launch", { project: L.p, steps: [...L.e], mission: L.mission, mode: L.mode, model: L.model, budget: L.budget, folder: L.dossier, worktree: L.wt, after: L.part }, null);
-      if (r?.id) { const L0 = L.part; mem.set("mode", L.mode); mem.set("model", L.model); L = null; $("#tiroir").close(); location.hash = "#/agents/" + r.id; dire(!r.queued ? T("Orchestrator launched. You can close this page, it carries on.") : L0 ? T("Queued after it. It will leave when the previous one has finished.") : T("Queued. It will leave as soon as a place frees up.")); }
+      if (r?.id) { const L0 = L.part; mem.set("agentMode", L.mode); mem.set("model", L.model); L = null; $("#tiroir").close(); location.hash = "#/agents/" + r.id; dire(!r.queued ? T("Orchestrator launched. You can close this page, it carries on.") : L0 ? T("Queued after it. It will leave when the previous one has finished.") : T("Queued. It will leave as soon as a place frees up.")); }
     }
   } finally { EN.delete(en); b.removeAttribute("aria-busy"); }
 });

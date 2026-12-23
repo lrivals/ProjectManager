@@ -229,11 +229,19 @@ instructions, splits the mission, delegates to subagents, checks, then reports w
 
 | Mode | What it may do |
 |---|---|
+| `plan` (default for your launches) | First a read-only turn: the plan, with its questions and proposed answers. Your answer approves it and resumes the same session in `agent_plan_then` (`auto` by default) |
 | `auto` | Change files and run commands; an automatic check blocks risky actions |
 | `edit` | Change files; commands not already allowed, tests included, are refused |
 | `analysis` | Read and propose a plan, change nothing |
 
 - If it needs a decision, it stops and waits for your answer; your answer resumes the same session.
+- **Its method** follows the published practice on agent orchestration (Anthropic, Cognition, Google, MAST): the effort
+  sized to the mission (no subagent for a small one, 3 to 5 at a time at most); subagents read in parallel freely but
+  write in parallel only on separate files, each in its own worktree; a short brief for each (scope, what not to touch,
+  done criterion, a short answer); a significant change checked by a fresh read-only subagent that did not write it.
+- **Loop watchdog**, without AI: a turn that repeats the same tool call `agent_loop_repeat` times in a row, goes round
+  the same two actions for 12 calls, or shows nothing for `agent_idle_minutes`, is stopped as *blocked*, with the
+  reason. Running the tests after each different fix is not a loop.
 - **Isolated copy**: it works in a git worktree, on the branch `worktree-pm-<id>`. Merging it is up to you.
 - **Queue**: beyond `agent_max` agents, the others wait. One agent at a time per folder, unless isolated.
 - **Ceiling**: an API-equivalent cost ceiling per turn. Beyond it, the agent stops; answer "continue" for a new turn.
@@ -243,7 +251,9 @@ instructions, splits the mission, delegates to subagents, checks, then reports w
 ### Autonomous projects
 
 A project set to `autonomy: full` (`pm set <id> autonomy full`) moves on by itself: at each scan, if one of its
-repositories has no agent and the quota allows it, an agent resumes the work there. It commits and merges locally; it
+repositories has no agent and the quota allows it, an agent resumes the work there (always in `auto`: nobody answers a
+plan at night). It first runs the project's tests and fixes what is broken, then carries one step at a time through
+with its tests, and leaves the repository clean. It commits and merges locally; it
 pushes only if you set `"pace_push": true`. The weekly-quota ceiling (`explore_quota`, 70 % by default, 100 % in the
 last `pace_release` hours before the reset) applies to every automatic call. `pm pace` shows where things stand.
 
@@ -327,7 +337,9 @@ arrives as its PDF, except for a card with `drive: no`, whose PDF stays on the c
 | `idle_minutes` | 60 | Silence that closes an inferred session |
 | `model_session` / `model_weekly` | haiku / sonnet | Models of the reports and of the weekly review |
 | `story_model`, `story_auto` | empty (= `model_session`), true | Words of the projects' paths: model, and whether the scan names new nodes |
-| `agent_model`, `agent_mode`, `agent_budget`, `agent_max` | opus, auto, 10, 3 | Orchestrator defaults |
+| `agent_model`, `agent_mode`, `agent_budget`, `agent_max` | opus, plan, 10, 3 | Orchestrator defaults |
+| `agent_plan_then` | auto | Mode of a `plan` launch once you approve its plan (`auto` or `edit`) |
+| `agent_loop_repeat`, `agent_idle_minutes` | 5, 60 | Loop watchdog: same call in a row, minutes without activity (0: off) |
 | `explore_model`, `explore_budget`, `explore_max`, `explore_auto` | sonnet, 1, 3, true | Night exploration |
 | `audit_model`, `audit_budget` | empty (= `explore_model`), 1.5 | Audit, on demand only: model and dollar ceiling |
 | `article_model`, `article_budget` | empty (= `explore_model`), 2 | Articles, on demand only: model and dollar ceiling |

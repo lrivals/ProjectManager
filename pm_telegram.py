@@ -688,7 +688,8 @@ class Bot:
 
     def confirm(self, p, title, details="", keep=(), **what):
         r = self.settings()
-        b = [[self.button(t("Launch, autonomous"), "launch", project=p.id, mode="auto", **what)],
+        b = [[self.button(t("Plan first, then autonomous"), "launch", project=p.id, mode="plan", **what)],
+             [self.button(t("Launch, autonomous"), "launch", project=p.id, mode="auto", **what)],
              [self.button(t("Edit only"), "launch", project=p.id, mode="edit", **what),
               self.button(t("Analysis only"), "launch", project=p.id, mode="analysis", **what)]]
         d = next((x for x in p.paths() if x.is_dir()), None)
@@ -731,7 +732,8 @@ class Bot:
                             if x.get("mission") else ""))
         lines.append("<i>" + t("{m}, at most {b} $ in all, estimated at API price. {k} at a time, the others wait for "
                                "their turn.", m=esc(r["model"]), b=f"{n * r['budget']:g}", k=pm.cfg()["agent_max"]) + "</i>")
-        self.say("\n\n".join(lines), [[self.button(t("Launch, autonomous"), "batch_go", chosen=chosen, mode="auto"),
+        self.say("\n\n".join(lines), [[self.button(t("Plan first, then autonomous"), "batch_go", chosen=chosen, mode="plan")],
+                                      [self.button(t("Launch, autonomous"), "batch_go", chosen=chosen, mode="auto"),
                                        self.button(t("Analysis only"), "batch_go", chosen=chosen, mode="analysis")],
                                       [self.button(t("Cancel"), "nothing")]])
 

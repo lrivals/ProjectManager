@@ -249,5 +249,6 @@
  "Writing the article on {name}: several minutes. I will send you the PDF.": "Rédaction de l'article sur {name} : plusieurs minutes. Je t'enverrai le PDF.",
  "Which project? An agent reads its files and writes a technical report in LaTeX, every section with its sources. For a draft of a scientific article, open the project's card.": "Quel projet ? Un agent lit ses fichiers et rédige un rapport technique en LaTeX, chaque section avec ses sources. Pour un brouillon d'article scientifique, ouvre la fiche du projet.",
  "The article on {name} failed: {m}": "L'article sur {name} a échoué : {m}",
- "On the computer only: <code>{f}</code>": "Sur l'ordinateur seulement : <code>{f}</code>"
+ "On the computer only: <code>{f}</code>": "Sur l'ordinateur seulement : <code>{f}</code>",
+ "Plan first, then autonomous": "Plan d'abord, puis autonome"
 }

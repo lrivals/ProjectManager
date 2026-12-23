@@ -142,6 +142,8 @@ class Step(Base):
             prompt = (ag.RUNS / rid / "prompt.md").read_text(encoding="utf-8")
             self.assertIn("NOTHING TO DO", prompt)
             self.assertIn("do not push", prompt)                            # pushing is opt-in (pace_push)
+            self.assertIn("Before any new work, run the project's tests", prompt)
+            self.assertEqual(ag.load_run(rid)["mode"], "auto")              # never "plan": nobody answers at night
             self.assertEqual(pm.jload(pace.STATE, {})[str(WORK)]["runs"], [rid])
 
     def test_nothing_above_the_ceiling(self):

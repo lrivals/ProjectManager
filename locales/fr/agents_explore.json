@@ -150,5 +150,9 @@
  "Checking the card of {name}: a minute or two, {n} $ at most": "Vérification de la fiche de {name} : une à deux minutes, {n} $ au plus",
  "{n} correction(s) proposed.": "{n} correction(s) proposée(s).",
  "note left by an agent": "note laissée par un agent",
- "{n} note(s) left by agents, folded into the next plan (`pm explore {p}`)": "{n} note(s) laissée(s) par des agents, reprise(s) dans le prochain plan (`pm explore {p}`)"
+ "{n} note(s) left by agents, folded into the next plan (`pm explore {p}`)": "{n} note(s) laissée(s) par des agents, reprise(s) dans le prochain plan (`pm explore {p}`)",
+ "no activity for {n} min": "aucune activité depuis {n} min",
+ "the same {tool} call {n} times in a row ({what})": "le même appel {tool} {n} fois de suite ({what})",
+ "{n} calls going round the same two actions ({what})": "{n} appels qui tournent sur les deux mêmes actions ({what})",
+ "Stopped by ProjectManager: {why}. Look at what it did, then answer to resume it.": "Arrêté par ProjectManager : {why}. Regarde ce qu'il a fait, puis réponds pour le relancer."
 }
