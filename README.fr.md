@@ -151,6 +151,13 @@ quota le permet, toujours en `auto` : il lance d'abord les tests et répare ce q
 fois et laisse le dépôt propre. Il ne pousse que si `"pace_push": true`. Le plafond hebdomadaire (`explore_quota`, 70 % par défaut)
 s'applique à toute l'automatisation.
 
+**Factory** (`pm factory`) : avec `factory_dir` et une liste d'idées dans `factory.md` (dossier de données,
+`## mon-projet | Nom` puis l'idée ; le texte avant la première idée sert de consignes), un agent démarre un nouveau projet
+quand aucun projet autonome ne peut recevoir d'agent et que le quota consommé est 20 points (`factory_behind`) sous la
+part de semaine écoulée. En 6 lancements au plus, il fait un prototype et `docs/dossier.md` : résultats, datasets à
+récupérer, entraînements à lancer. Tu décides ensuite : `pm factory promote <nom>` ou `pm factory drop <nom>` (rien n'est
+effacé). `pm factory start [nom]` n'attend pas le retard du quota.
+
 `pm telegram` relie un bot (@BotFather) : `/today`, `/decisions`, `/launch`, `/agents`, `/projects`, `/check`,
 `/waiting`, `/explore`, `/audit`, `/article`, `/journal`, `/jobs`, `/settings`, `/mission` (les anciennes commandes `/jour`, `/lancer`… marchent
 aussi). Les messages d'un bot passent en clair chez Telegram : `pm set <id> telegram non` masque un projet.

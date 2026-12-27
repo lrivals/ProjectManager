@@ -41,6 +41,8 @@ Quick use:
     pm weekly                     weekly review + priorities
     pm slides [project] [--show]  one deck per project that moved (Beamer PDF + HTML, on its own on Friday)
     pm pace [--now]               autonomous agents: quota, ceiling, free folders (or launch one)
+    pm factory [start [name] | promote <name> [--autonomy full] | drop <name>]
+                                  new projects built by agents when the quota is left unused: list, state, your decision
     pm render                     regenerate dashboard.html
     pm install                    Claude Code hooks + git + cron
     pm test-ai                    check that the `claude` CLI answers
@@ -141,6 +143,8 @@ DEFAULT_CONFIG = {
     "compute_starve_hours": 6,     # after this wait, no smaller job passes ahead of a queued one
     "compute_ram_margin_gb": 4,    # memory always left free when a job starts
     "compute_agent_share": 0.75,   # ceiling of a job asked by an orchestrator (threads and memory)
+    "factory_dir": "",             # folder of the projects agents start on their own from factory.md ("": none)
+    "factory_behind": 0.20,        # …when the weekly quota used is this far below the share of the week gone
     "slides_drive": "",            # rclone destination of the Friday decks, e.g. "gdrive:ProjectManager-Slides"
     "drive_auto": True,            # Drive space (pm drive): measured by the scan every drive_refresh_hours
     "drive_refresh_hours": 3,
@@ -1428,7 +1432,7 @@ def catch_up():
         if pm_drive.due() and not pm_drive.refreshing():
             detach("drive", "--refresh", "--quiet")
     import pm_pace                              # autonomous agents: resume work if the quota allows it
-    if pm_pace.cfg("pace_auto") and pm_pace.free_projects():
+    if pm_pace.cfg("pace_auto") and (pm_pace.free_projects() or cfg()["factory_dir"]):
         detach("pace", "--now")
     import pm_telegram
     pm_telegram.start()
@@ -2126,6 +2130,9 @@ def main(argv):
     elif cmd == "pace":
         import pm_pace
         pm_pace.cli(a)
+    elif cmd == "factory":
+        import pm_factory
+        pm_factory.cli(a)
     elif cmd == "slides-auto":
         import pm_slides
         pm_slides.generate(auto=True, wanted_week=a[0] if a else None)
