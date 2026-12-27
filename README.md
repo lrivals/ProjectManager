@@ -262,6 +262,22 @@ with its tests, and leaves the repository clean. It commits and merges locally; 
 pushes only if you set `"pace_push": true`. The weekly-quota ceiling (`explore_quota`, 70 % by default, 100 % in the
 last `pace_release` hours before the reset) applies to every automatic call. `pm pace` shows where things stand.
 
+### Factory: new projects when the quota is left unused
+
+Set `factory_dir` and write a list of ideas in `factory.md`, in the data folder (`## my-project | Name`, then the idea;
+the text before the first idea is given to every agent as rules). When no autonomous project can receive an agent and
+the weekly quota used is `factory_behind` (20 points) below the share of the week gone, an agent takes the next idea,
+creates its folder and a local git repository, and builds a prototype in at most 6 launches. It ends with
+`docs/dossier.md`: measured results, datasets to fetch, trainings to run. It is told not to push, publish, or download
+more than 200 MB. One project is built at a time, and at most 3 wait for your decision:
+
+```bash
+pm factory                                  # the list, its state, why nothing starts
+pm factory start [my-project]               # now, without waiting for the quota to be late
+pm factory promote my-project [--autonomy full]   # it gets its own card; the folder does not move
+pm factory drop my-project                  # nothing is deleted
+```
+
 ## Heavy computations
 
 Trainings, benchmarks and sweeps from several projects would fight over the machine. Put them in a queue instead:
@@ -352,6 +368,7 @@ arrives as its PDF, except for a card with `drive: no`, whose PDF stays on the c
 | `check_max`, `check_budget` | 3, 0.3 | Night check of the cards: how many (0: none), dollar ceiling per card |
 | `explore_quota` | 0.70 | Share of the weekly quota automation may use |
 | `pace_auto`, `pace_push`, `pace_release` | true, false, 6 | Autonomous projects |
+| `factory_dir`, `factory_behind` | empty, 0.20 | Factory: folder of the new projects (empty: off), how late the weekly quota must be |
 | `compute_active`, `compute_idle`, `compute_idle_minutes` | 0.6, 0.9, 15 | Share of the machine heavy jobs may take while you work, while you are away, and when you count as away |
 | `compute_starve_hours`, `compute_ram_margin_gb`, `compute_agent_share` | 6, 4, 0.75 | Wait after which nothing passes ahead of a job; memory always left free; ceiling of a job asked by an agent |
 | `slides_drive` | empty | rclone destination of the Friday decks, e.g. `gdrive:ProjectManager-Slides` |
@@ -391,6 +408,7 @@ pm agents / pm agent-reply <run> "..." / pm agent-stop <run>
 pm machine / pm jobs / pm job add -p <id> --cpus 8 --ram 12 --hours 3 -- <command>
 pm drive [--refresh] / pm drive plan / pm drive need|free|push <id>/<item>
 pm weekly / pm slides / pm pace / pm summarize --all
+pm factory [start|promote|drop <name>]    # new projects built when the quota is left unused
 pm ui [--stop]                    # the interface
 pm render                         # regenerate dashboard.html
 pm set-claude /path/to/claude     # when the hooks and the cron do not find `claude`

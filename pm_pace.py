@@ -249,7 +249,10 @@ def step(now_ts=None, say=lambda m: None):
         busy = sum(r["status"] == "running" for r in runs)
         if not cands or busy >= pm.cfg()["agent_max"]:
             pm.jsave(STATE, state)
-            return None
+            if cands or busy >= pm.cfg()["agent_max"]:
+                return None
+            import pm_factory                    # nothing left to do elsewhere: a new project, if the quota is late
+            return pm_factory.step(now_ts, runs, say)
         ok_q, reason = margin(measure(), now_ts, busy)
         if not ok_q:
             say(t("pace: nothing launched, {r}", r=reason))
