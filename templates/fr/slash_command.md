@@ -1,5 +1,5 @@
 ---
-description: ProjectManager — ce qui t'attend, ce qu'un agent peut faire, ce qui est bloqué
+description: "ProjectManager — ce qui t'attend, ce qu'un agent peut faire, ce qui est bloqué"
 ---
 Lance `{PM} now`. Puis, en français et en 15 lignes max :
 1. les 3 actions les plus utiles maintenant, avec pour chacune qui la fait ({user} ou un agent) ;

@@ -1,10 +1,10 @@
 ---
-description: ProjectManager — boost 10x : audit d'un projet et plan des quelques changements qui multiplient son avancement
+description: "ProjectManager — boost 10x : audit d'un projet et plan des quelques changements qui multiplient son avancement"
 ---
 Projet : $ARGUMENTS (un identifiant ; vide = le projet du dossier courant).
 1. Lance `{PM} audit $ARGUMENTS --json`. Rien n'est dépensé si rien n'a changé depuis le dernier audit (n'ajoute
    `--force` que si {user} le demande). En cas d'échec, dis pourquoi en une ligne et arrête-toi.
-2. Réponds en {language}, 20 lignes max :
+2. Réponds en français, 20 lignes max :
    - le score (huit axes, sur 40) et sa tendance, puis le résumé en une phrase ;
    - l'architecture telle que l'audit l'a comprise (`architecture`), en 3 lignes au plus ;
    - **le levier 10x** (`boost`), et pourquoi il multiplie au lieu d'ajouter ;

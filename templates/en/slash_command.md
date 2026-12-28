@@ -1,5 +1,5 @@
 ---
-description: ProjectManager — what is waiting for you, what an agent can do, what is blocked
+description: "ProjectManager — what is waiting for you, what an agent can do, what is blocked"
 ---
 Run `{PM} now`. Then, in {language} and in 15 lines at most:
 1. the 3 most useful actions right now, each with who does it ({user} or an agent);

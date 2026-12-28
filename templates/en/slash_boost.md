@@ -1,5 +1,5 @@
 ---
-description: ProjectManager — 10x boost: audit a project and plan the few changes that multiply its progress
+description: "ProjectManager — 10x boost: audit a project and plan the few changes that multiply its progress"
 ---
 Project: $ARGUMENTS (an id; empty = the project of the current folder).
 1. Run `{PM} audit $ARGUMENTS --json`. It spends nothing if nothing changed since the last audit (add `--force` only if
