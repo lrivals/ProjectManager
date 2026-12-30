@@ -487,6 +487,41 @@ class Today(unittest.TestCase):
         v = [x["title"] for x in pm_today.today()["check"] if x["project"] == p.id]
         self.assertEqual(v, ["PR 6 is already merged", "40 uncommitted files, 2 unpushed commits"])
 
+    def test_pr_references(self):
+        names = {"alpha", "beta-2"}
+        for text, refs in {
+            "Review PR 6": [(None, 6)],
+            "Merge PRs 7 and 8 of alpha": [("alpha", 7), ("alpha", 8)],
+            "Fusionner les PR 7 puis 8": [(None, 7), (None, 8)],
+            "PR #7, #8": [(None, 7), (None, 8)],
+            "PR 7, 8 and 9": [(None, 7), (None, 8), (None, 9)],
+            "PR 7, 3 files left": [(None, 7)],
+            "Merge PR alpha 3 et Beta-2 29": [("alpha", 3), ("beta-2", 29)],
+            "PR gamma 3": [],
+            "See https://github.com/me/alpha/pull/12": [("alpha", 12)],
+            "Read 3 papers, then the APR 2027 note": [],
+        }.items():
+            with self.subTest(text):
+                self.assertEqual(pm_today.pr_refs(text, names), refs)
+        self.assertEqual(pm_today.pr_refs("PR alpha 3 and PR 4"), [(None, 4)])      # no known repository
+
+    def test_merged_prs_of_several_repositories(self):
+        a = {"name": "alpha", "remote": "alpha-hub", "prs": [{"number": 5}], "merged": [3, 4]}
+        b = {"name": "beta", "prs": [], "merged": [3, 5, 9]}                        # state saved before `remote`
+        for text, found in {
+            "Merge PR 3": [],                       # merged in both: which one is meant?
+            "Merge PR 5": [],                       # merged in one, open in the other
+            "Merge PR 4 and 9": ["alpha 4", "beta 9"],
+            "Merge PR beta 3": ["beta 3"],
+            "Merge PR alpha 9": [],
+            "https://github.com/me/alpha-hub/pull/4": ["alpha 4"],
+            "https://github.com/me/other/pull/4": [],
+        }.items():
+            with self.subTest(text):
+                self.assertEqual(pm_today.merged_prs(text, [a, b]), found)
+        self.assertEqual(pm_today.merged_prs("PR 3", [a]), ["3"])
+        self.assertEqual(pm_today.merged_prs("PR 3", []), [])
+
     def test_catch_up_and_quota(self):
         pm.jsave(pm.STATE / "quota.json", {"seven_day": {"utilization": 0.8, "resetsAt": time.time() + 48 * 3600}})
         self.assertFalse(pm.quota_ok())
