@@ -1459,7 +1459,7 @@ def read_prs(repo):
     """(open PRs, numbers of merged PRs) of the user, read through `gh`. None if unknown."""
     if not shutil.which("gh") or "github.com" not in git(repo, "remote", "-v"):
         return [], []
-    r = subprocess.run(["gh", "pr", "list", "--author", "@me", "--state", "all", "--limit", "30", "--json",
+    r = subprocess.run(["gh", "pr", "list", "--author", "@me", "--state", "all", "--limit", "100", "--json",
                         "number,title,url,isDraft,state,statusCheckRollup"], cwd=str(repo), capture_output=True, text=True, timeout=30)
     if r.returncode:
         return None
@@ -1480,7 +1480,9 @@ def survey_repos(projects=None, force=False):
         for r in git_repos(p) if p.meta.get("status") != "done" else []:
             a = before.get(str(r), {})
             ahead = git(r, "rev-list", "--count", "@{u}..HEAD")
-            d = {"name": r.name, "path": str(r), "branch": git(r, "branch", "--show-current") or t("(detached)"),
+            remote = re.split(r"[/:]", git(r, "remote", "get-url", "origin"))[-1].removesuffix(".git")
+            d = {"name": r.name, "path": str(r), "remote": remote,        # the name on GitHub may differ from the folder's
+                 "branch": git(r, "branch", "--show-current") or t("(detached)"),
                  "changes": len(git(r, "status", "--porcelain").splitlines()),
                  "unpushed": int(ahead) if ahead.isdigit() else None,
                  "prs": a.get("prs", []), "merged": a.get("merged", []), "checked": a.get("checked", 0)}

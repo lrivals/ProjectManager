@@ -15,6 +15,35 @@ from pm_i18n import t
 MAX_CHANGES = 25       # uncommitted files beyond which we warn
 
 
+def pr_refs(text, names=()):
+    """[(repository or None, number)] of the pull requests a text refers to: "PR 7 and 8", "PR alpha 3", "PR 9 of
+    alpha", ".../alpha/pull/9". `names`: the repositories a text may name; any other word is not one."""
+    known = {n.casefold(): n for n in names}
+    out = [(known.get(r.casefold(), r), int(n)) for r, n in re.findall(r"github\.com/[\w.-]+/([\w.-]+)/pull/(\d+)", text)]
+    repo = "|".join(sorted(map(re.escape, names), key=len, reverse=True)) or r"(?!)"
+    one = rf"(?:(?:{repo})\s+)?#?\d+\b"
+    joined = r"\s*(?:&|\b(?:and|et|then|puis)\b)\s*"
+    # after a comma, a bare number is a pull request only if the list goes on: "PR 7, 3 files" names one
+    several = rf"{one}(?:{joined}{one}|\s*,\s*(?:(?:{repo})\s+)?#\d+\b|\s*,\s*{one}(?=\s*,\s*{one}|{joined}{one}))*"
+    for m in re.finditer(rf"\bPRs?\s*({several})(?:\s+(?:of|in|de|dans)\s+({repo})\b)?", text, re.I):
+        for r, n in re.findall(rf"(?:({repo})\s+)?#?(\d+)\b", m.group(1), re.I):
+            r = r or m.group(2)
+            out.append((known[r.casefold()] if r else None, int(n)))
+    return list(dict.fromkeys(out))
+
+
+def merged_prs(text, repos):
+    """The merged pull requests a step refers to, as shown: "6", or "alpha 3" when the project has several
+    repositories. A number without a repository counts only if a single one can be meant."""
+    out = []
+    for name, n in pr_refs(text, {x for d in repos for x in (d["name"], d.get("remote")) if x}):
+        here = [d for d in repos if name is None or name in (d["name"], d.get("remote"))]
+        merged = [d for d in here if n in d.get("merged", [])]
+        if len(merged) == 1 and not any(x["number"] == n for d in here for x in d.get("prs", [])):
+            out.append(f"{merged[0]['name']} {n}" if len(repos) > 1 else str(n))
+    return list(dict.fromkeys(out))
+
+
 def today(projects=None, runs=None, live=None, jobs=None):
     import pm_compute
     projects = projects if projects is not None else pm.projects_data()
@@ -65,16 +94,14 @@ def today(projects=None, runs=None, live=None, jobs=None):
                       "absorbed": raw.get("absorbed", 0), "dropped": raw.get("dropped", []), "busy": pid in busy}
         if pm_brief.read(pid)["state"] == "running":
             running.append({"kind": "brief", **who, "start": pm_brief.read(pid).get("start")})
-        merged = {n for d in repos.get(pid, []) for n in d.get("merged", [])}
         to_decide = {pm_tracking.normal(i["question"]) for i in items if i["kind"] == "decision" and i["status"] == "proposed"}
         for e in p["steps"]:
             if e["done"]:
                 continue
-            for n in re.findall(r"\bPR\s*#?(\d+)", e["title"]):
-                if int(n) in merged:
-                    check.append({"key": f"f:{pid}:{n}", "kind": "tracking", **who,
-                                  "title": t("PR {n} is already merged", n=n),
-                                  "detail": t("Step to tick or rewrite: {s}", s=e["title"])})
+            for n in merged_prs(e["title"], repos.get(pid, [])):
+                check.append({"key": f"f:{pid}:{n}", "kind": "tracking", **who,
+                              "title": t("PR {n} is already merged", n=n),
+                              "detail": t("Step to tick or rewrite: {s}", s=e["title"])})
             base = {"key": f"e:{pid}:{e['raw']}", **who, "raw": e["raw"], "title": e["title"]}
             extra = {"size": e["size"], "due": e["due"], "check": e.get("check", "")}
             if e["who"] == "ai":
