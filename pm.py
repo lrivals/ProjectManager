@@ -23,6 +23,8 @@ Quick use:
     pm explore <id>|--all         prepare the plan: questions, then tasks (--show, --accept, --reject, --decide)
     pm explore <id> --check       only look for lines of the card that the project's files contradict
     pm audit [id] [--show|--force|--json]   audit + improvement plan: scores, findings, the 10x lever
+    pm perf <id> [name] [--show|--json]   how long the declared commands take, flamegraph, hottest functions (no AI)
+    pm perf <id> --add NAME -- command    declare a command to measure (--folder, --limit; --remove NAME)
     pm article [id] [--kind report|paper] [--lang en|fr] [--force|--show|--open]   LaTeX article (.tex + .pdf)
     pm start <id> / pm end <id>   manual session (outside Claude Code)
     pm log <id> DECISION "text"   add an event to the timeline
@@ -2112,6 +2114,9 @@ def main(argv):
     elif cmd == "article":
         import pm_article
         pm_article.cli(a)
+    elif cmd == "perf":
+        import pm_perf
+        pm_perf.cli(a)
     elif cmd == "audit":
         import pm_audit
         pm_audit.cli(a)

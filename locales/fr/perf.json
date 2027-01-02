@@ -1,0 +1,16 @@
+{
+ "The command does not start: {e}": "La commande ne démarre pas : {e}",
+ "Stopped after {n} s: shorten the command, or raise --limit.": "Arrêtée après {n} s : raccourcis la commande, ou augmente --limit.",
+ "The command failed (code {c}): {out}": "La commande a échoué (code {c}) : {out}",
+ "py-spy recorded nothing (too short, or not a Python command).": "py-spy n'a rien enregistré (trop court, ou pas une commande Python).",
+ "Unknown workload: {name}. `pm perf {id} --show` lists them.": "Charge inconnue : {name}. `pm perf {id} --show` les liste.",
+ "No such folder: {folder}": "Dossier introuvable : {folder}",
+ "py-spy not found: durations only. To install it: {cmd}": "py-spy introuvable : durées seules. Pour l'installer : {cmd}",
+ "processor {c} s, load {l}": "processeur {c} s, charge {l}",
+ "({n} % with what it calls)": "({n} % avec ce qu'elle appelle)",
+ "Flamegraph: {file}": "Flamegraph : {file}",
+ "Use: pm perf <id> --add NAME -- command (lowercase name, existing project folder)": "Usage : pm perf <id> --add NOM -- commande (nom en minuscules, dossier de projet existant)",
+ "Declared. Measure it with `pm perf {id} {name}`.": "Déclarée. Pour la mesurer : `pm perf {id} {name}`.",
+ "never measured": "jamais mesurée",
+ "No workload declared for {name}: pm perf {id} --add NAME -- command": "Aucune charge déclarée pour {name} : pm perf {id} --add NOM -- commande"
+}

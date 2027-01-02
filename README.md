@@ -183,6 +183,7 @@ flowchart LR
 | `pm_tracking.py` | Steps and their markers, counted progress |
 | `pm_explore.py` | The read-only AI call shared by the explorer, the audit and the articles; quote checking; proposals |
 | `pm_audit.py` | Measured facts, audit, improvement plan |
+| `pm_perf.py` | Durations, flamegraphs and hottest functions of the declared commands |
 | `pm_article.py` | Articles: digest, checked sections, LaTeX layout |
 | `pm_brief.py` | Decision briefs |
 | `pm_story.py` | A project's path: one node per day and type of event, named in a few simple words, cached by fingerprint |
@@ -204,6 +205,12 @@ explorer's proposals: accept them with `pm explore <id> --accept ID`, or from th
 step can go straight to an agent. The audit is recorded in `state/audits/<id>.json` (history, trend of the score) and
 `state/audits/<id>.md` (the last report). A fingerprint of the commits, the uncommitted files, the card and the folder
 listing makes a second `pm audit` free while nothing changed; `--force` redoes it.
+
+`pm perf` gives the audit measured durations, without AI. Declare once the commands worth watching
+(`pm perf <id> --add tests -- python -m pytest -q`); `pm perf <id>` then runs each one three times, keeps the median, and
+profiles two more runs with [py-spy](https://github.com/benfred/py-spy) if it is installed (optional): a flamegraph (SVG) and
+the hottest functions, in `state/perf/`. One measure at a time on the machine. `--folder` runs the same command in another
+copy of the project, to compare a branch. The audit may suggest an optimisation only for a command measured this way.
 
 `pm article` reuses the audit's facts and architecture map. The agent writes the sections (plain text, optional
 diagrams of the Friday decks' kinds), each with 1 to 4 quotes; a section whose quotes are not found is printed with an
@@ -395,6 +402,7 @@ pm start <id> / pm end <id>       # a session outside Claude Code (editor, LaTeX
 pm explore <id>                   # prepare the project's plan (--show, --accept ID, --reject ID, --decide ID "choice")
 pm explore <id> --check           # only look for lines of the card that the project's files contradict
 pm audit [id]                     # audit + improvement plan, the 10x lever first (--show, --force, --json)
+pm perf <id>                      # time the declared commands, flamegraph (--add NAME -- command, --show, --folder, --json)
 pm article [id] --kind paper      # LaTeX article (.tex + .pdf): report (default) or paper; --lang, --show, --open
 pm brief <id>                     # explain the open decisions
 pm story [id]                     # name the nodes of the paths in simple words (--show to read them)
