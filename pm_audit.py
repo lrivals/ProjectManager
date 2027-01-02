@@ -25,6 +25,7 @@ from pathlib import Path
 import pm
 import pm_agents as ag
 import pm_explore as ex
+import pm_perf
 from pm_agents import Refused
 from pm_i18n import LANGUAGES, lang, t, word
 
@@ -71,6 +72,9 @@ with the code: a documentation that contradicts the code is worse than none.
 6. Look for leverage first: a manual loop that a script would run in seconds, a missing check that lets errors \
 through for weeks, an unclear goal that scatters the work, a result that cannot be reproduced, a dependency on one \
 fragile thing, a task done ten times by hand, a nearly finished piece that would unblock several others.
+7. Speed: when the facts hold a line `measured speed`, open the functions it names. Propose an optimisation only for \
+a measured command, with its duration in `reason`, the duration to reach and unchanged results in `criterion`. Without \
+a measure, never claim that something is slow: at most, propose to measure it.
 
 # scores: one per axis, all eight
 - `axis`: direction (clear goal, next milestone, priorities), architecture (modules and their boundaries, \
@@ -226,7 +230,7 @@ def facts(p):
                      f"{len(g('branch', '--format=%(refname:short)').splitlines())} branch(es), "
                      f"{len(g('status', '--porcelain').splitlines())} uncommitted file(s), "
                      + (f"{ahead} commit(s) not pushed" if ahead else "no upstream"))
-    return lines
+    return lines + pm_perf.facts(p.id)
 
 
 def _structure(names, files):
@@ -290,6 +294,7 @@ def fingerprint(p):
     h = hashlib.sha256()
     with contextlib.suppress(OSError):
         h.update(p.card.read_bytes())
+    h.update("\n".join(pm_perf.facts(p.id)).encode())           # a new measure of speed is news
     for repo in pm.git_repos(p):
         h.update((pm.git(repo, "rev-parse", "HEAD") + pm.git(repo, "status", "--porcelain")).encode())
     for root in ex.folders(p):

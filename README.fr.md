@@ -122,6 +122,8 @@ touchés.
 
 ```bash
 pm audit <id>                    # notes, constats, levier 10x, plan ; gratuit si rien n'a changé (--force pour refaire)
+pm perf <id> --add tests -- python -m pytest -q   # déclarer une commande à chronométrer
+pm perf <id>                     # durée médiane, flamegraph et fonctions les plus coûteuses, sans IA
 pm explore <id> --accepter ID    # garder une étape du plan (ou depuis l'interface, ou Telegram)
 pm article <id>                  # rapport technique .tex + .pdf dans <dossier de données>/articles/<id>/
 pm article <id> --kind paper --lang en   # brouillon d'article scientifique, en anglais
@@ -132,7 +134,8 @@ L'audit mesure d'abord sans IA ce qu'un programme peut garantir (structure des d
 fichiers source, tests, CI, dépendances, plan du README, guides et schémas, fichiers lourds ou sensibles, état git),
 puis un seul appel en lecture seule note les huit axes (cap, architecture, code, vérification, documentation,
 reproductibilité, façon de travailler, risques), décrit l'architecture telle qu'il l'a comprise et classe le plan par
-gain sur effort. L'article réutilise ces faits et cette carte de l'architecture. Fonctionnement détaillé et schéma de
+gain sur effort. Il ne propose une optimisation que pour une commande mesurée par `pm perf` (py-spy, facultatif, fait le
+flamegraph). L'article réutilise ces faits et cette carte de l'architecture. Fonctionnement détaillé et schéma de
 l'architecture de ProjectManager : [README anglais](README.md#architecture).
 
 ## Agents, rythme et Telegram
